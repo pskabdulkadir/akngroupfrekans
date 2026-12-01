@@ -5,11 +5,13 @@ import {
   updateDoc, 
   collection, 
   getDocs, 
-  query, 
-  where, 
+  query,
+  where,
+  limit,
   deleteDoc, 
-  onSnapshot, 
-  Unsubscribe 
+  onSnapshot,
+  Unsubscribe,
+  QuerySnapshot
 } from 'firebase/firestore';
 import { db, ensureFirebaseAuthUser } from '../lib/firebase';
 
@@ -55,298 +57,235 @@ export interface CartItem {
 
 export const DEFAULT_MEMBERSHIP_PACKAGES: MembershipPackage[] = [
   {
-    id: 'pkg-5k',
+    id: 'pkg-101',
     name: 'Mini Başlangıç & Deneme Paketi',
-    durationText: '32 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 32,
+    durationText: '101 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 101,
     days: null,
-    price: 5000,
-    priceText: '5.000 ₺',
+    price: 101,
+    priceText: '101 $',
     badge: 'MİNİ DENEME',
-    unitCostText: '156 ₺ / Seans',
-    targetAudience: 'Sistemi düşük bütçeyle denemek isteyen bireysel kullanıcı ve uygulayıcılar.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Bireysel frekans analizi ve temel seans uygulamalarına giriş için tasarlanmış başlangıç kredi havuzu paketi.',
     features: [
-      '32 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Temel Aura ve Frekans Analiz Modülleri',
-      'Web & Mobil Uyumlu Arayüz',
-      'WhatsApp Destek Hattı'
+      '101 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-10k',
+    id: 'pkg-201',
     name: 'Bronz Başlangıç & Seans Paketi',
-    durationText: '70 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 70,
+    durationText: '201 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 201,
     days: null,
-    price: 10000,
-    priceText: '10.000 ₺',
+    price: 201,
+    priceText: '201 $',
     badge: 'BAŞLANGIÇ & BİREYSEL',
-    unitCostText: '142 ₺ / Seans',
-    targetAudience: 'Sisteme yeni adım atan bireysel terapist ve danışmanlar.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Bireysel hücreler için 201 seanslık kredi havuzu ve danışan takip paneli.',
     features: [
-      '70 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Standart Raporlama & Aura Analizi',
-      'Web & Mobil Uyumlu Erişim',
-      'Standart WhatsApp Canlı Destek Hattı'
+      '201 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-15k',
+    id: 'pkg-302',
     name: 'Gümüş Standart Terapist Paketi',
-    durationText: '115 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 115,
+    durationText: '302 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 302,
     days: null,
-    price: 15000,
-    priceText: '15.000 ₺',
+    price: 302,
+    priceText: '302 $',
     badge: 'STANDART TERAPİST',
-    unitCostText: '130 ₺ / Seans',
-    targetAudience: 'Düzenli danışan alan bireysel koçlar ve bio-enerji uygulayıcıları.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Aktif terapistler için 302 seans kredisi ve çoklu frekans rejimi.',
     features: [
-      '115 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Organ, Çakra ve Meridyen Raporlama',
-      'Danışan Takip Modülü',
-      'Hızlı WhatsApp Destek Hizmeti'
+      '302 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-20k',
+    id: 'pkg-402',
     name: 'Gümüş Plus Terapist Paketi',
-    durationText: '160 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 160,
+    durationText: '402 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 402,
     days: null,
-    price: 20000,
-    priceText: '20.000 ₺',
+    price: 402,
+    priceText: '402 $',
     badge: 'TERAPİST & PRATİSYEN',
-    unitCostText: '125 ₺ / Seans',
-    targetAudience: 'Düzenli seans yapan holistik sağlık koçları ve pratisyenler.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Yoğun terapiye sahip terapi ve pratisyenler için 402 seanslık kredi paketi.',
     features: [
-      '160 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Detaylı Organ, Çakra ve Letaif Analiz Raporları',
-      'Danışan Kayıt & Takip Sistemi',
-      'Öncelikli Frekans & Biyo-Rezonans Desteği'
+      '402 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-25k',
+    id: 'pkg-503',
     name: 'Altın Danışman Paketi',
-    durationText: '215 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 215,
+    durationText: '503 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 503,
     days: null,
-    price: 25000,
-    priceText: '25.000 ₺',
+    price: 503,
+    priceText: '503 $',
     badge: 'DANIŞMAN & KOÇ',
-    unitCostText: '116 ₺ / Seans',
-    targetAudience: 'Genişleyen danışan tabanına sahip profesyonel terapistler.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Profesyonel yaşam koçları ve bütünsel sağlık danışmanları için 503 seanslık paket.',
     features: [
-      '215 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Gelişmiş PDF Rapor Dışa Aktarma',
-      'Özel Frekans Listeleri & Protokoller',
-      'Öncelikli Canlı Destek'
+      '503 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-30k',
+    id: 'pkg-603',
     name: 'Altın Pro Danışman Paketi',
-    durationText: '270 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 270,
+    durationText: '603 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 603,
     days: null,
-    price: 30000,
-    priceText: '30.000 ₺',
+    price: 603,
+    priceText: '603 $',
     popular: true,
     badge: 'EN POPÜLER & F/P',
-    unitCostText: '111 ₺ / Seans',
-    targetAudience: 'Yoğun danışan kabul eden profesyonel terapistler ve merkezler.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'En yüksek fiyat/performansa sahip profesyonel danışman paketi; 603 seans kredisi ve klinik analitik araçları içerir.',
     features: [
-      '270 Adet Tam Biyo-Rezonans Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Gelişmiş PDF Rapor Dışa Aktarma & Arşivleme',
-      'Özel Frekans Listeleri & Özel Protokol Tanımlama',
-      'Kendi Danışanlarına Özel Fiyat Belirleme Özgürlüğü',
-      'Öncelikli VIP WhatsApp Desteği'
+      '603 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-50k',
+    id: 'pkg-1005',
     name: 'Platin Klinik & Uzman Paketi',
-    durationText: '500 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 500,
+    durationText: '1.005 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1005,
     days: null,
-    price: 50000,
-    priceText: '50.000 ₺',
+    price: 1005,
+    priceText: '1.005 $',
     badge: 'UZMAN KLİNİK',
-    unitCostText: '100 ₺ / Seans',
-    targetAudience: 'Geniş danışan portföyüne sahip klinikler ve bio-frekans merkezleri.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Uzman klinikler ve çoklu terapi merkezleri için 1.005 seans kredili kurumsal başlangıç programı.',
     features: [
-      '500 Adet Tam Biyo-Rezonans Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Çoklu Terapist ve Danışan Yönetim Desteği',
-      'Özel Alt Bayilik (Sub-dealer) Oluşturma Yetkisi',
-      '7/24 Kesintisiz VIP Destek & Heyet Danışmanlığı'
+      '1.005 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-60k',
+    id: 'pkg-1206',
     name: 'Safir Kurumsal Merkez Paketi',
-    durationText: '650 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 650,
+    durationText: '1.206 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1206,
     days: null,
-    price: 60000,
-    priceText: '60.000 ₺',
+    price: 1206,
+    priceText: '1.206 $',
     badge: 'SAFİR KURUMSAL',
-    unitCostText: '92 ₺ / Seans',
-    targetAudience: 'Çoklu seans odası bulunan sağlıklı yaşam ve holistik merkezler.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Kurumsal sağlıklı yaşam merkezleri için 1.206 seans kredisi.',
     features: [
-      '650 Adet Tam Biyo-Rezonans Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Grup Aura Senkronizasyonu & Çoklu Tarama',
-      'Özel Kurumsal Logo ve Rapor Başlığı Entegrasyonu',
-      'Genişletilmiş Frekans Kütüphanesi & Özel Eğitim Desteği'
+      '1.206 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-70k',
+    id: 'pkg-1407',
     name: 'Zümrüt Master Klinik Paketi',
-    durationText: '800 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 800,
+    durationText: '1.407 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1407,
     days: null,
-    price: 70000,
-    priceText: '70.000 ₺',
+    price: 1407,
+    priceText: '1.407 $',
     badge: 'ZÜMRÜT MASTER',
-    unitCostText: '87 ₺ / Seans',
-    targetAudience: 'Bölgesel sağlık merkezleri ve uzman klinik ağları.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Yüksek kapasiteli master klinikler için 1.407 seans kredisi ve gelişmiş spektral veri analizi.',
     features: [
-      '800 Adet Tam Biyo-Rezonans Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Gelişmiş AI Biyo-Rezonans ve Frekans Öneri Modülü',
-      'Limitsiz Danışan Geçmişi ve Otomatik Seans Takibi',
-      'Öncelikli Yeni Modül & Frekans Güncelleme Desteği'
+      '1.407 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-80k',
+    id: 'pkg-1608',
     name: 'Yakut Elit Sağlık Paketi',
-    durationText: '950 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 950,
+    durationText: '1.608 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1608,
     days: null,
-    price: 80000,
-    priceText: '80.000 ₺',
+    price: 1608,
+    priceText: '1.608 $',
     badge: 'YAKUT ELİT',
-    unitCostText: '84 ₺ / Seans',
-    targetAudience: 'Yüksek hacimli estetik, wellness ve bioenerji merkezleri.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Elit sağlık ve bütünsel terapi merkezleri için 1.608 seanslık kredi paketi.',
     features: [
-      '950 Adet Tam Biyo-Rezonans Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Gelişmiş Organ Grafikleri & 3D Biyo-Aura Simülatörü',
-      'Alt Terapist Kullanıcı Yetkilendirme Sistemi',
-      'Özel Heyet Eğitimi ve Uygulayıcı Katılım Sertifikasyonu'
+      '1.608 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-90k',
+    id: 'pkg-1809',
     name: 'Titanyum Entegre Tıp Paketi',
-    durationText: '1.100 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 1100,
+    durationText: '1.809 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1809,
     days: null,
-    price: 90000,
-    priceText: '90.000 ₺',
+    price: 1809,
+    priceText: '1.809 $',
     badge: 'TİTANYUM ENTEGRE',
-    unitCostText: '81 ₺ / Seans',
-    targetAudience: 'Entegre ve fonksiyonel tıp hekimleri ile hastane departmanları.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Tamamlayıcı ve entegre tıp merkezleri için 1.809 seans kredisi ve API/Webhook entegrasyon desteği.',
     features: [
-      '1.100 Adet Tam Biyo-Rezonans Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Tüm Kuantum Frekans Veritabanı ve Letaif Haritaları',
-      'Özel Veri Entegrasyon Protokolleri',
-      '7/24 Birebir VIP Teknik & Danışmanlık Hattı'
+      '1.809 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-100k',
+    id: 'pkg-2010',
     name: 'Elmas Bölge Distribütör Paketi',
-    durationText: '1.300 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 1300,
+    durationText: '2.010 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 2010,
     days: null,
-    price: 100000,
-    priceText: '100.000 ₺',
+    price: 2010,
+    priceText: '2.010 $',
     badge: 'BÖLGE DİSTRİBÜTÖRÜ',
-    unitCostText: '76 ₺ / Seans',
-    targetAudience: 'İl ve bölge distribütörleri, franchise temsilcileri.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'İl ve bölge distribütörleri için 2.010 seans kredisi, alt bayi kredi transferi ve bölge temsil yetkisi.',
     features: [
-      '1.300 Adet Tam Biyo-Rezonans Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Alt Bayi Açma & Alt Bayilere Kredi Dağıtım Havuzu',
-      'Bölge Temsilciliği ve Öncelikli Danışan Yönlendirme Hakkı',
-      'Sistem Heyeti İle Birebir Kurulum & VIP Danışmanlık'
+      '2.010 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-200k',
+    id: 'pkg-4021',
     name: 'Master Franchise & Çoklu Şube Paketi',
-    durationText: '3.000 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 3000,
+    durationText: '4.021 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 4021,
     days: null,
-    price: 200000,
-    priceText: '200.000 ₺',
-    badge: 'MASTER FRANCHISE',
-    unitCostText: '66 ₺ / Seans',
-    targetAudience: 'Çok şubeli sağlık grupları, franchise ağları ve master organizasyonlar.',
+    price: 4021,
+    priceText: '4.021 $',
+    badge: 'ANA FRANCHISE',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Birden fazla mağazaya sahip zincir merkezleri ve Master Franchise yatırımcıları için 4.021 seans kredisi.',
     features: [
-      '3.000 Adet Tam Biyo-Rezonans Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Sınırsız Şube ve Alt Bayi Ağı Kurma İmkanı',
-      'Özel Marka (Whitelabel Görünüm) & Rapor Özelleştirmesi',
-      'Heyet Tarafından Yerinde / Canlı Kurulum ve Sürekli VIP Destek'
+      '4.021 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   },
   {
-    id: 'pkg-300k',
+    id: 'pkg-6031',
     name: 'Enterprise Mega Ağ & Holding Paketi',
-    durationText: '5.000 Seans Kredisi (Süre Sınırı Yok)',
-    scanCredits: 5000,
+    durationText: '6.031 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 6031,
     days: null,
-    price: 300000,
-    priceText: '300.000 ₺',
+    price: 6031,
+    priceText: '6.031 $',
     badge: 'ENTERPRISE MEGA AĞ',
-    unitCostText: '60 ₺ / Seans',
-    targetAudience: 'Ulusal ve uluslararası sağlık ağları, yatırımcılar ve holdingler.',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Ulusal ve uluslararası sağlık grupları, holdingler ve mega ağ birimleri için 6.031 seans kredili kurumsal paket.',
     features: [
-      '5.000 Adet Tam Biyo-Rezonans Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
-      'Merkezi Kredi ve Bayi Yönetim Platformu',
-      'Tüm Gelecek Modül ve Veri Güncellemelerine Ömür Boyu Erişim',
-      'Özel Ayrılmış Bulut Sunucu & VIP Mimari Destek'
-    ]
-  },
-  {
-    id: 'pkg-turnkey-2m',
-    name: 'Tüm Kodlar, Dosyalar & Anahtar Teslim Sistem Devri',
-    durationText: 'Sınırsız Kredi & Tam Kaynak Kod Mülkiyeti',
-    scanCredits: 999999,
-    days: null,
-    price: 2000000,
-    priceText: '2.000.000 ₺',
-    badge: '👑 TÜM KODLAR & ANAHTAR TESLİM',
-    unitCostText: 'Ömür Boyu Sınırsız / Tam Mülkiyet',
-    targetAudience: 'Yazılımın tüm kaynak kodlarına, veritabanına ve mülkiyetine sahip olmak isteyen yatırımcılar.',
-    features: [
-      'Tüm Frontend & Backend Kaynak Kodları (Tam Açık Kaynak / Full Source Code)',
-      'Tüm Frekans, Çakra, Letaif ve Biyo-Rezonans Veritabanı Dosyaları',
-      '3D Biyo-Aura Simülatörü ve Kuantum Tarama Motoru Algoritmaları',
-      'Kendi Sunucunuza Tam Anahtar Teslim Kurulum ve Devir Teslim Eğitimi',
-      'Telif, Marka ve Ticari Hakların Tamamı (Whitelabel & Sınırsız Kullanım)',
-      'Ömür Boyu Bağımsız Çalıştırma & Kendi Fiyatlandırmanızı Yapma Özgürlüğü'
+      '6.031 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
     ]
   }
 ];
 
 export const MEMBERSHIP_PACKAGES: MembershipPackage[] = DEFAULT_MEMBERSHIP_PACKAGES;
 
-const STORAGE_CUSTOM_PACKAGES_KEY = 'aurabio_dynamic_packages_v3';
+const STORAGE_CUSTOM_PACKAGES_KEY = 'aurabio_dynamic_packages_v4';
 
 /**
  * Get active dynamic membership packages (combining local storage & defaults)
@@ -526,6 +465,7 @@ export interface UserMember {
   dealerDetails?: DealerDetails;
   creditsBalance?: number; // Available scan / session credits pool
   dealerPackageId?: string; // e.g. 'bronze-dealer', 'silver-dealer', 'gold-dealer'
+  packageCreditsGranted?: boolean;
 }
 
 const STORAGE_SESSION_KEY = 'aurabio_active_session_v1';
@@ -766,23 +706,12 @@ export function getWhatsAppCartOrderUrl(user: UserMember, cartItems: CartItem[])
   let totalPrice = 0;
   const itemsTextList: string[] = [];
 
-  const dealerPackagesFallback = [
-    { id: 'bronze-dealer', name: 'Bronz Bayilik Paketi', durationText: '30 Seans Kredisi (165 ₺/Seans)', price: 4950 },
-    { id: 'silver-dealer', name: 'Gümüş Bayilik Paketi', durationText: '100 Seans Kredisi (145 ₺/Seans)', price: 14500 },
-    { id: 'gold-dealer', name: 'Altın Bayilik Paketi', durationText: '300 Seans Kredisi (116 ₺/Seans)', price: 35000 },
-  ];
-
-  const allAvailablePackages = [
-    ...MEMBERSHIP_PACKAGES,
-    ...dealerPackagesFallback
-  ];
-
   activeItems.forEach(item => {
-    const pkg = allAvailablePackages.find(p => p.id === item.packageId);
+    const pkg = MEMBERSHIP_PACKAGES.find(p => p.id === item.packageId);
     if (pkg && !('isDemo' in pkg && pkg.isDemo)) {
       const subtotal = pkg.price * item.quantity;
       totalPrice += subtotal;
-      itemsTextList.push(`• ${item.quantity} Adet x ${pkg.name} (${pkg.durationText}) = ${subtotal.toLocaleString('tr-TR')} ₺`);
+      itemsTextList.push(`• ${item.quantity} Adet x ${pkg.name} (${pkg.durationText}) = ${subtotal.toLocaleString('tr-TR')} $`);
     }
   });
 
@@ -791,7 +720,7 @@ export function getWhatsAppCartOrderUrl(user: UserMember, cartItems: CartItem[])
     : '• 1 Adet Standart Paket';
 
   const message = encodeURIComponent(
-    `Merhaba AuraBio Destek Ekibi,\n\nAuraBio Frekans sistemi için sepetimdeki paketlerin ödemesini gerçekleştirdim.\n\n🛒 Sepet / Paket Detayları:\n${cartSummary}\n\n💰 Toplam Tutar: ${totalPrice.toLocaleString('tr-TR')} ₺\n👤 Ad Soyad: ${user.fullName}\n📧 E-Posta: ${user.email}\n📱 Telefon: ${user.phone}\n🆔 Üye No: ${user.uid}\n\n💳 Ödeme Bilgileri:\nBanka: ${BANK_INFO.bankName}\nAlıcı: ${BANK_INFO.accountHolder}\nIBAN: ${BANK_INFO.iban}\n\nÖdeme dekontumu bu mesaja ek olarak iletiyorum. Lütfen ${user.isDealerRequested ? 'bayilik ve seans kredi havuzumu' : 'üyeliğimi'} onaylayınız.`
+    `Merhaba AuraBio Destek Ekibi,\n\nAuraBio Frekans sistemi için sepetimdeki paketlerin ödemesini gerçekleştirdim.\n\n🛒 Sepet / Paket Detayları:\n${cartSummary}\n\n💰 Toplam Tutar: ${totalPrice.toLocaleString('tr-TR')} $\n👤 Ad Soyad: ${user.fullName}\n📧 E-Posta: ${user.email}\n📱 Telefon: ${user.phone}\n🆔 Üye No: ${user.uid}\n\n💳 Ödeme Bilgileri:\nBanka: ${BANK_INFO.bankName}\nAlıcı: ${BANK_INFO.accountHolder}\nIBAN: ${BANK_INFO.iban}\n\nÖdeme dekontumu bu mesaja ek olarak iletiyorum. Lütfen ${user.isDealerRequested ? 'bayilik ve seans kredi havuzumu' : 'üyeliğimi'} onaylayınız.`
   );
   return `https://wa.me/${ADMIN_PHONE_CLEAN}?text=${message}`;
 }
@@ -912,22 +841,7 @@ export async function registerMember(
 
     // Determine initial session credits based on chosen dealer package
     const matchedPkg = DEFAULT_MEMBERSHIP_PACKAGES.find(p => p.id === selectedPackage);
-    let initialCredits = matchedPkg?.scanCredits || 160;
-    if (selectedPackage.includes('5k')) initialCredits = 32;
-    else if (selectedPackage.includes('10k') || selectedPackage.includes('bronze')) initialCredits = 70;
-    else if (selectedPackage.includes('15k')) initialCredits = 115;
-    else if (selectedPackage.includes('20k') || selectedPackage.includes('silver')) initialCredits = 160;
-    else if (selectedPackage.includes('25k')) initialCredits = 215;
-    else if (selectedPackage.includes('30k') || selectedPackage.includes('gold')) initialCredits = 270;
-    else if (selectedPackage.includes('50k') || selectedPackage.includes('platinum')) initialCredits = 500;
-    else if (selectedPackage.includes('60k')) initialCredits = 650;
-    else if (selectedPackage.includes('70k')) initialCredits = 800;
-    else if (selectedPackage.includes('80k')) initialCredits = 950;
-    else if (selectedPackage.includes('90k')) initialCredits = 1100;
-    else if (selectedPackage.includes('100k') || selectedPackage.includes('diamond')) initialCredits = 1300;
-    else if (selectedPackage.includes('200k') || selectedPackage.includes('master')) initialCredits = 3000;
-    else if (selectedPackage.includes('300k') || selectedPackage.includes('enterprise')) initialCredits = 5000;
-    else if (selectedPackage.includes('2m') || selectedPackage.includes('turnkey')) initialCredits = 999999;
+    const initialCredits = matchedPkg?.scanCredits || 160;
 
     const companyName = dealerApplicationData?.companyName?.trim() || cleanFullName + ' Frekans & Biyo-Rezonans';
 
@@ -1158,12 +1072,21 @@ export async function adminApproveDealer(
     const { generateUniqueReferralCode } = await import('./resellerManager');
     const code = referralCode || user.dealerDetails?.referralCode || generateUniqueReferralCode('AURA-BAYI');
 
+    const alreadyGranted = user.packageCreditsGranted === true || (Number(user.creditsBalance) || 0) > 0;
+    const chosenPkg = DEFAULT_MEMBERSHIP_PACKAGES.find(p => p.id === user!.selectedPackage);
+    const grantCredits = alreadyGranted ? 0 : (chosenPkg?.scanCredits || 0);
+    const finalCredits = (Number(user.creditsBalance) || 0) + grantCredits;
+
     const updatedUser: UserMember = {
       ...user,
       role: 'dealer',
       dealerStatus: 'approved',
       isDealerRequested: true,
       isAllowed: true, // Grant access
+      isApproved: true,
+      paymentStatus: 'PAID',
+      creditsBalance: finalCredits,
+      packageCreditsGranted: true,
       referralCode: code,
       dealerDetails: {
         ...(user.dealerDetails || {
@@ -1179,7 +1102,7 @@ export async function adminApproveDealer(
         referralCode: code,
         commissionRate,
         approvedAt: new Date().toISOString(),
-        creditsBalance: user.creditsBalance !== undefined ? user.creditsBalance : 100
+        creditsBalance: finalCredits
       }
     };
 
@@ -1200,6 +1123,10 @@ export async function adminApproveDealer(
           dealerStatus: 'approved',
           isDealerRequested: true,
           isAllowed: true,
+          isApproved: true,
+          paymentStatus: 'PAID',
+          creditsBalance: finalCredits,
+          packageCreditsGranted: true,
           dealerDetails: updatedUser.dealerDetails,
           updatedAt: new Date().toISOString()
         },
@@ -1209,10 +1136,21 @@ export async function adminApproveDealer(
       console.warn('Admin approve dealer Firestore notice:', fsErr);
     }
 
-    // Auto-create / register Reseller profile in resellerManager
+    // Activate existing reseller profile (created at registration) or create one
     try {
-      const { registerNewReseller } = await import('./resellerManager');
-      await registerNewReseller({
+      const { getAllResellers, adminSaveReseller, registerNewReseller } = await import('./resellerManager');
+      const existingResellers = await getAllResellers();
+      const existing = existingResellers.find(r => r.uid === uid || (r.email && r.email.toLowerCase() === user!.email.toLowerCase()));
+      if (existing) {
+        await adminSaveReseller({
+          ...existing,
+          status: 'active',
+          referralCode: code,
+          commissionRate,
+          creditsBalance: finalCredits,
+          updatedAt: new Date().toISOString()
+        });
+      } else await registerNewReseller({
         resellerName: user.dealerDetails?.companyName || user.fullName,
         email: user.email,
         phone: user.dealerDetails?.whatsapp || user.phone,
@@ -1465,7 +1403,8 @@ export interface MemberOrder {
   items?: { packageId: string; name: string; quantity: number; price: number }[];
 }
 
-const STORAGE_ORDERS_KEY = 'aurabio_member_orders_history_v1';
+const LEGACY_ORDERS_KEY = 'aurabio_member_orders_history_v1';
+const memberOrdersKey = (uid: string) => `${LEGACY_ORDERS_KEY}:${encodeURIComponent(uid)}`;
 
 /**
  * Update member's chosen package
@@ -1587,16 +1526,19 @@ export async function updateMemberProfile(
 export async function recordMemberOrder(order: MemberOrder, user?: UserMember): Promise<boolean> {
   try {
     // 1. Save to LocalStorage
-    let orders: MemberOrder[] = [];
-    try {
-      const raw = localStorage.getItem(STORAGE_ORDERS_KEY);
-      orders = raw ? JSON.parse(raw) : [];
-    } catch {
-      orders = [];
-    }
+    if (order.userId) {
+      const key = memberOrdersKey(order.userId);
+      let orders: MemberOrder[] = [];
+      try {
+        const raw = localStorage.getItem(key);
+        orders = raw ? JSON.parse(raw) : [];
+      } catch {
+        orders = [];
+      }
 
-    const updated = [order, ...orders.filter(o => o.id !== order.id)].slice(0, 100);
-    localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(updated));
+      const updated = [order, ...orders.filter(o => o.id !== order.id)].slice(0, 100);
+      localStorage.setItem(key, JSON.stringify(updated));
+    }
     window.dispatchEvent(new CustomEvent('aurabio_orders_updated'));
 
     // 2. Save to Firestore collection 'orders'
@@ -1626,17 +1568,108 @@ export async function recordMemberOrder(order: MemberOrder, user?: UserMember): 
   }
 }
 
+export interface DealerAuditEntry {
+  key: string;
+  source: 'users' | 'resellers';
+  uid: string;
+  email?: string;
+  role?: string;
+  dealerStatus?: string;
+  isApproved?: boolean;
+  isAllowed?: boolean;
+}
+
+export interface DealerAuditFinding extends DealerAuditEntry {
+  issues: string[];
+}
+
+export interface DealerAuditResult {
+  scannedCount: number;
+  truncated: boolean;
+  pending: DealerAuditEntry[];
+  findings: DealerAuditFinding[];
+}
+
+const DEALER_AUDIT_LIMIT = 500;
+
+/**
+ * Salt okunur: users ve resellers koleksiyonlarındaki bayi kayıtlarını tarar. Hiçbir belge yazılmaz.
+ * Okuma başarısız olursa hata fırlatır; boş sonuç döndürmez.
+ */
+export async function auditDealerStatusConsistency(): Promise<DealerAuditResult> {
+  const [requestedSnap, dealerRoleSnap, resellersSnap] = await Promise.all([
+    getDocs(query(collection(db, 'users'), where('isDealerRequested', '==', true), limit(DEALER_AUDIT_LIMIT))),
+    getDocs(query(collection(db, 'users'), where('role', '==', 'dealer'), limit(DEALER_AUDIT_LIMIT))),
+    getDocs(query(collection(db, 'resellers'), limit(DEALER_AUDIT_LIMIT))),
+  ]);
+
+  const docs = new Map<string, { source: 'users' | 'resellers'; id: string; data: Partial<UserMember> }>();
+  const addAll = (snap: QuerySnapshot, source: 'users' | 'resellers') => {
+    snap.forEach((d) => {
+      docs.set(`${source}:${d.id}`, { source, id: d.id, data: d.data() as Partial<UserMember> });
+    });
+  };
+  addAll(requestedSnap, 'users');
+  addAll(dealerRoleSnap, 'users');
+  addAll(resellersSnap, 'resellers');
+
+  const pending: DealerAuditEntry[] = [];
+  const findings: DealerAuditFinding[] = [];
+
+  docs.forEach(({ source, id, data: u }) => {
+    const entry: DealerAuditEntry = {
+      key: `${source}:${id}`,
+      source,
+      uid: id,
+      email: u.email,
+      role: u.role,
+      dealerStatus: u.dealerStatus,
+      isApproved: u.isApproved,
+      isAllowed: u.isAllowed,
+    };
+
+    const isPending = (u.isDealerRequested === true || u.dealerStatus === 'pending') &&
+      u.dealerStatus !== 'approved' && u.dealerStatus !== 'rejected';
+    if (isPending) pending.push(entry);
+
+    const issues: string[] = [];
+    if (u.dealerStatus === 'approved' && (u.isApproved === false || u.isAllowed === false)) {
+      issues.push('Bayi onaylı ama hesap onay/erişim alanı kapalı');
+    }
+    if (u.dealerStatus !== 'approved' && (u.role === 'dealer' || u.isApproved === true)) {
+      issues.push('Bayi rolü veya onay alanı açık ama dealerStatus onaylı değil');
+    }
+    if (u.dealerStatus === 'pending' && u.isApproved === true) {
+      issues.push('Başvuru beklemede ama isApproved true');
+    }
+    if (issues.length > 0) findings.push({ ...entry, issues });
+  });
+
+  return {
+    scannedCount: docs.size,
+    truncated:
+      requestedSnap.size >= DEALER_AUDIT_LIMIT ||
+      dealerRoleSnap.size >= DEALER_AUDIT_LIMIT ||
+      resellersSnap.size >= DEALER_AUDIT_LIMIT,
+    pending,
+    findings,
+  };
+}
+
 /**
  * Retrieve past orders/purchases for a member
  */
 export async function getMemberOrders(uid: string): Promise<MemberOrder[]> {
+  if (!uid) return [];
+  const key = memberOrdersKey(uid);
   const localOrders: MemberOrder[] = [];
   try {
-    const raw = localStorage.getItem(STORAGE_ORDERS_KEY);
+    localStorage.removeItem(LEGACY_ORDERS_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) {
       const parsed: MemberOrder[] = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        localOrders.push(...parsed.filter(o => o.userId === uid || (o.userEmail && uid.includes(o.userEmail))));
+        localOrders.push(...parsed.filter(o => o.userId === uid));
       }
     }
   } catch {
@@ -1655,8 +1688,10 @@ export async function getMemberOrders(uid: string): Promise<MemberOrder[]> {
         if (item.id) map.set(item.id, item);
       });
       localOrders.forEach(o => map.set(o.id, o));
-      const merged = Array.from(map.values()).sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
-      localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(merged));
+      const merged = Array.from(map.values())
+        .filter(o => o.userId === uid)
+        .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+      localStorage.setItem(key, JSON.stringify(merged));
       return merged;
     }
   } catch (fsErr) {
@@ -2238,6 +2273,14 @@ export async function adminSetMemberAccess(
   durationDays?: number | null
 ): Promise<boolean> {
   try {
+    if (isAllowed) {
+      const target = getLocalMembersDirectory().find(m => m.uid === uid);
+      if (target && target.isDealerRequested && target.dealerStatus !== 'approved') {
+        const res = await adminApproveDealer(uid);
+        if (res.success) return true;
+      }
+    }
+
     let expiryDateStr: string | null = null;
 
     if (isAllowed) {

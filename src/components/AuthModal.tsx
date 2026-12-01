@@ -105,7 +105,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [isDealerRequested, setIsDealerRequested] = useState<boolean>(initialIsDealer);
   const [membershipPackages, setMembershipPackages] = useState<MembershipPackage[]>(() => getMembershipPackages());
   const [dealerPackages, setDealerPackages] = useState<DealerPackage[]>(() => getDealerPackages());
-  const [selectedPackageId, setSelectedPackageId] = useState<string>('pkg-30k');
+  const [selectedPackageId, setSelectedPackageId] = useState<string>('pkg-603');
 
   const [dealerCompanyName, setDealerCompanyName] = useState<string>('');
   const [dealerTaxNumber, setDealerTaxNumber] = useState<string>('');
@@ -157,7 +157,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (initialMode === 'dealer' || isDealerUrl) {
       setTab('register');
       setIsDealerRequested(true);
-      setSelectedPackageId('pkg-30k');
+      setSelectedPackageId('pkg-603');
     }
 
     const loadResellers = async () => {
@@ -864,7 +864,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
 
               <p className="text-[10px] text-slate-400">
-                AuraBio Frekans sistemi kurumsal lisanslama ve teknik danışmanlık hizmetleri yetkili bayi ağı üzerinden sağlanmaktadır.
+                Seçilen bayi, bu bayi kaydından sonra %40 kazanç oranıyla bayi ve yönetici panellerinde gösterilir.
               </p>
             </div>
 
@@ -919,7 +919,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                             {pkg.priceText}
                           </div>
                           <div className="text-[9px] text-slate-400 font-medium">
-                            {pkg.unitCostText?.split(' ')[0] || ''} ₺/seans
+                            {pkg.unitCostText?.split(' ')[0] || ''} $/seans
                           </div>
                         </div>
 

@@ -153,7 +153,7 @@ export const en = {
   // Section 4: Simulator
   'pres.simHeading': 'Interactive Monthly Earnings Simulator',
   'pres.simClientsLabel': 'Monthly Clients / Sessions:',
-  'pres.simPriceLabel': 'Average Price Per Session ($/₺):',
+  'pres.simPriceLabel': 'Average Price Per Session ($):',
   'pres.simReferredLabel': 'Monthly Invited Members / Dealers:',
   'pres.simMonthlyTotal': 'Estimated Monthly Total Earnings:',
   'pres.simYearlyTotal': 'Estimated Annual Total Earnings:',

@@ -152,11 +152,11 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
   const yearlyProjectedEarnings = totalMonthlyEarnings * 12;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-slate-950/90 backdrop-blur-xl overflow-y-auto animate-in fade-in duration-200">
-      <div className="relative w-full max-w-5xl bg-slate-900 border border-emerald-500/40 rounded-3xl shadow-2xl shadow-emerald-950/80 overflow-hidden my-auto max-h-[94vh] flex flex-col">
+    <div className="fixed inset-0 z-[100] bg-white overflow-hidden animate-in fade-in duration-200">
+      <div className="relative w-full h-full bg-white flex flex-col">
         
         {/* Top Header Bar */}
-        <div className="px-5 py-4 bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950/70 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500/25 to-teal-500/25 border border-emerald-500/40 flex items-center justify-center text-emerald-300 shadow-inner">
               <BookOpen className="w-6 h-6" />
@@ -175,7 +175,7 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
                   </span>
                 )}
               </div>
-              <h2 className="text-base sm:text-lg font-black text-slate-100 mt-0.5">
+              <h2 className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
                 Kuantum Biyo-Rezonans & Dijital Gelir Ortaklığı Sunumu
               </h2>
             </div>
@@ -201,8 +201,9 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
           </div>
         </div>
 
-        {/* Navigation Tabs Bar */}
-        <div className="px-4 sm:px-6 py-2.5 bg-slate-950/80 border-b border-slate-800/90 flex items-center gap-1.5 overflow-x-auto shrink-0 scrollbar-none text-xs font-bold">
+        <div className="flex-1 flex flex-col md:flex-row min-h-0 bg-white">
+        {/* Navigation Menu (list) */}
+        <div className="p-3 md:p-4 bg-slate-900 md:w-72 shrink-0 flex flex-col gap-2 overflow-y-auto max-h-56 md:max-h-none text-xs font-bold [&>button]:w-full [&>button]:justify-start [&>button]:text-left">
           <button
             onClick={() => setActiveSection('what_it_is')}
             className={`px-3.5 py-2 rounded-xl transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
@@ -277,7 +278,7 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-7 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-7 space-y-6 bg-white">
 
           {/* SİZİ DAVET EDEN YETKİLİ BAYİ KARTI (REFERRAL SHOWCASE BANNER) */}
           {referredDealerInfo && (
@@ -461,10 +462,10 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
                   </div>
                   <h4 className="text-sm font-black text-slate-100">1. Danışan Seans Başı Yüksek Kar</h4>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Gümüş veya Altın pakette seans maliyetiniz <strong>116 ₺ - 145 ₺</strong> iken, danışanlarınıza uygulayacağınız Aura & Frekans seanslarını piyasa ortalaması olan <strong>1.500 ₺ - 3.500 ₺</strong> arasında ücretlendirerek %1000'e varan brüt kar elde edersiniz.
+                    Gümüş veya Altın pakette seans maliyetiniz <strong>116 $ - 145 $</strong> iken, danışanlarınıza uygulayacağınız Aura & Frekans seanslarını piyasa ortalaması olan <strong>1.500 $ - 3.500 $</strong> arasında ücretlendirerek %1000'e varan brüt kar elde edersiniz.
                   </p>
                   <div className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/30 text-[11px] font-bold text-amber-300">
-                    Örn: 30 Seans x 1.500 ₺ = 45.000 ₺ Ciro
+                    Örn: 30 Seans x 1.500 $ = 45.000 $ Ciro
                   </div>
                 </div>
 
@@ -477,7 +478,7 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
                     Kendi özel referans linkinizle (<span className="font-mono text-emerald-300">?ref=KODUNUZ</span>) sisteme kaydolan üyelerin satın aldığı 1 Aylık, 3 Aylık, 1 Yıllık lisans paketlerinden <strong>anında %20 nakit komisyon</strong> kazanırsınız.
                   </p>
                   <div className="p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">
-                    Örn: 50.000 ₺ Yıllık Paket Satışı = 10.000 ₺ Net Komisyon
+                    Örn: 50.000 $ Yıllık Paket Satışı = 10.000 $ Net Komisyon
                   </div>
                 </div>
 
@@ -643,8 +644,8 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
 
                   <div className="space-y-2 pt-2 border-t border-slate-850">
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-300">Seans Başı Danışan Ücreti (₺):</span>
-                      <span className="text-amber-300 font-mono text-sm">{calcPricePerSession.toLocaleString('tr-TR')} ₺</span>
+                      <span className="text-slate-300">Seans Başı Danışan Ücreti ($):</span>
+                      <span className="text-amber-300 font-mono text-sm">{calcPricePerSession.toLocaleString('tr-TR')} $</span>
                     </div>
                     <input
                       type="range"
@@ -656,9 +657,9 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
                       className="w-full accent-amber-500 cursor-pointer"
                     />
                     <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                      <span>500 ₺</span>
-                      <span>2.500 ₺</span>
-                      <span>5.000 ₺</span>
+                      <span>500 $</span>
+                      <span>2.500 $</span>
+                      <span>5.000 $</span>
                     </div>
                   </div>
 
@@ -686,17 +687,17 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
                   <div className="space-y-2 pt-2 border-t border-slate-850">
                     <div className="flex items-center justify-between text-xs font-bold">
                       <span className="text-slate-300">Ortalama Lisans Paketi Bedeli:</span>
-                      <span className="text-purple-300 font-mono text-sm">{calcAvgPackagePrice.toLocaleString('tr-TR')} ₺ (%{calcCommissionRate} Komisyon)</span>
+                      <span className="text-purple-300 font-mono text-sm">{calcAvgPackagePrice.toLocaleString('tr-TR')} $ (%{calcCommissionRate} Komisyon)</span>
                     </div>
                     <select
                       value={calcAvgPackagePrice}
                       onChange={(e) => setCalcAvgPackagePrice(Number(e.target.value))}
                       className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 outline-none"
                     >
-                      <option value={5000}>1 Aylık Lisans (5.000 ₺) • 1.000 ₺ Komisyon</option>
-                      <option value={10000}>3 Aylık Lisans (10.000 ₺) • 2.000 ₺ Komisyon</option>
-                      <option value={30000}>6 Aylık Lisans (30.000 ₺) • 6.000 ₺ Komisyon</option>
-                      <option value={50000}>1 Yıllık Lisans (50.000 ₺) • 10.000 ₺ Komisyon</option>
+                      <option value={5000}>1 Aylık Lisans (5.000 $) • 1.000 $ Komisyon</option>
+                      <option value={10000}>3 Aylık Lisans (10.000 $) • 2.000 $ Komisyon</option>
+                      <option value={30000}>6 Aylık Lisans (30.000 $) • 6.000 $ Komisyon</option>
+                      <option value={50000}>1 Yıllık Lisans (50.000 $) • 10.000 $ Komisyon</option>
                     </select>
                   </div>
                 </div>
@@ -706,19 +707,19 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                       <span className="text-xs text-slate-400">Danışan Seans Cirosu:</span>
-                      <span className="text-xs font-mono font-bold text-slate-200">{monthlySessionRevenue.toLocaleString('tr-TR')} ₺</span>
+                      <span className="text-xs font-mono font-bold text-slate-200">{monthlySessionRevenue.toLocaleString('tr-TR')} $</span>
                     </div>
                     <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                      <span className="text-xs text-slate-400">Kredi Seans Maliyeti (~145 ₺):</span>
-                      <span className="text-xs font-mono font-bold text-rose-400">-{monthlySessionCost.toLocaleString('tr-TR')} ₺</span>
+                      <span className="text-xs text-slate-400">Kredi Seans Maliyeti (~145 $):</span>
+                      <span className="text-xs font-mono font-bold text-rose-400">-{monthlySessionCost.toLocaleString('tr-TR')} $</span>
                     </div>
                     <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                       <span className="text-xs text-emerald-400 font-bold">Danışan Seans Net Karı:</span>
-                      <span className="text-sm font-mono font-black text-emerald-400">+{monthlySessionProfit.toLocaleString('tr-TR')} ₺</span>
+                      <span className="text-sm font-mono font-black text-emerald-400">+{monthlySessionProfit.toLocaleString('tr-TR')} $</span>
                     </div>
                     <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                       <span className="text-xs text-indigo-300 font-bold">Referans Lisans Komisyonu (%20):</span>
-                      <span className="text-sm font-mono font-black text-indigo-300">+{monthlyReferralCommission.toLocaleString('tr-TR')} ₺</span>
+                      <span className="text-sm font-mono font-black text-indigo-300">+{monthlyReferralCommission.toLocaleString('tr-TR')} $</span>
                     </div>
                   </div>
 
@@ -727,10 +728,10 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
                       Tahmini Toplam Aylık Net Gelir
                     </div>
                     <div className="text-3xl font-black text-white font-mono">
-                      {totalMonthlyEarnings.toLocaleString('tr-TR')} ₺
+                      {totalMonthlyEarnings.toLocaleString('tr-TR')} $
                     </div>
                     <div className="text-[11px] text-emerald-300/80 font-mono">
-                      Yıllık Projeksiyon: <strong>{yearlyProjectedEarnings.toLocaleString('tr-TR')} ₺ / Yıl</strong>
+                      Yıllık Projeksiyon: <strong>{yearlyProjectedEarnings.toLocaleString('tr-TR')} $ / Yıl</strong>
                     </div>
                   </div>
 
@@ -971,6 +972,7 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
             </div>
           )}
 
+        </div>
         </div>
 
         {/* Bottom Footer Bar with Quick Action CTAs */}

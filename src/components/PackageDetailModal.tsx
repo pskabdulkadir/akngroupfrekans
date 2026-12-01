@@ -120,7 +120,7 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
             <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 text-center space-y-1">
               <div className="text-[10px] text-slate-400 uppercase font-bold">Seans Maliyeti</div>
               <div className="text-base sm:text-xl font-black text-teal-300 font-mono">
-                {pkg.unitCostText || `${Math.round(pkg.price / (pkg.scanCredits || 1))} ₺ / Seans`}
+                {pkg.unitCostText || `${Math.round(pkg.price / (pkg.scanCredits || 1))} $ / Seans`}
               </div>
               <div className="text-[9px] text-slate-500">Toptan Birim Fiyat</div>
             </div>

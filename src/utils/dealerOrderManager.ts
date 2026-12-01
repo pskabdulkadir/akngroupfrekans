@@ -147,7 +147,7 @@ export async function requestDealerPackagePurchase(
       packageName: pkg.name,
       scanCredits: pkg.scanCredits,
       price: pkg.price,
-      priceText: pkg.priceText || `${pkg.price.toLocaleString('tr-TR')} ₺`,
+      priceText: pkg.priceText || `${pkg.price.toLocaleString('tr-TR')} $`,
       status: 'pending',
       paymentMethod: 'bank_transfer',
       paymentReference: paymentReference || '',

@@ -37,7 +37,6 @@ import {
   Briefcase,
   Clock,
   Languages,
-  ShieldCheck,
   Gift
 } from 'lucide-react';
 import { ActiveTab } from '../types';
@@ -349,17 +348,6 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Right: The Prominent Menu Button (Üç Çizgi Menü Butonu) */}
           <div className="flex items-center gap-2">
             
-            {/* Admin Quick Access Button */}
-            {isAdmin && (
-              <button
-                onClick={onOpenAdminModal}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-600/30 to-amber-500/20 hover:from-amber-600/40 hover:to-amber-500/30 border border-amber-500/60 text-amber-300 text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
-                title="Sistem Yönetici Panelini Açın"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                <span>Yönetici Paneli</span>
-              </button>
-            )}
 
             {/* Kampanyalar & Fırsatlar Button */}
             {onOpenCampaignsModal && (
@@ -378,7 +366,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Bayi Paneli / Bayilik Fast Access Button */}
             {(() => {
-              const isApprovedDealer = currentUser?.role === 'dealer' || currentUser?.role === 'admin' || currentUser?.dealerStatus === 'approved';
+              const isApprovedDealer = currentUser?.role === 'admin' || (currentUser?.dealerStatus === 'approved' && currentUser?.isApproved !== false && currentUser?.isAllowed !== false);
 
               if (isApprovedDealer) {
                 const credits = currentUser?.creditsBalance !== undefined ? currentUser.creditsBalance : undefined;
@@ -387,7 +375,7 @@ export const Header: React.FC<HeaderProps> = ({
                     onClick={() => {
                       if (onOpenDealerModal) onOpenDealerModal();
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/50 text-amber-300 hover:text-amber-200 text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
+                    className="hidden"
                     title="Özel Bayi Panelinizi Açın"
                   >
                     <Briefcase className="w-3.5 h-3.5 text-amber-400" />
@@ -412,7 +400,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => {
                     onOpenAuthModal('login');
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-amber-500/15 hover:from-amber-500/25 hover:to-orange-500/25 border border-amber-500/40 hover:border-amber-400 text-amber-300 hover:text-amber-200 text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
+                  className="hidden"
                   title="AuraBio Bayilik ve Danışman Girişi"
                 >
                   <Briefcase className="w-3.5 h-3.5 text-amber-400" />
@@ -431,7 +419,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => {
                     if (onOpenDealerModal) onOpenDealerModal();
                   }}
-                  className="hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 hover:border-amber-400 text-xs text-slate-200 transition-all cursor-pointer shadow-sm group"
+                  className="hidden"
                   title="Yetkili Bayi & Danışman Panelini Aç"
                 >
                   <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[10px] flex items-center justify-center border border-amber-500/40 group-hover:bg-amber-500 group-hover:text-slate-950 transition-colors">
@@ -629,7 +617,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Bayi & Is Ortakligi Mobile Banner Card */}
             {(() => {
-              const isApprovedDealer = currentUser?.role === 'dealer' || currentUser?.dealerStatus === 'approved';
+              const isApprovedDealer = currentUser?.dealerStatus === 'approved' && currentUser?.isApproved !== false && currentUser?.isAllowed !== false;
               const isPendingDealer = (currentUser?.isDealerRequested || currentUser?.dealerStatus === 'pending') && !isApprovedDealer && currentUser?.dealerStatus !== 'rejected';
 
               return (

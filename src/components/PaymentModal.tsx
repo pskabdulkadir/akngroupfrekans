@@ -79,7 +79,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       user.cart.forEach(c => { initial[c.packageId] = c.quantity; });
       return initial;
     }
-    return { 'pkg-30k': 1 };
+    return { 'pkg-603': 1 };
   });
 
   const [isCopied, setIsCopied] = useState<boolean>(false);
@@ -707,7 +707,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <div className="text-left sm:text-right">
               <span className="text-[11px] text-slate-400 block">Toplam Sepet Tutarı:</span>
               <span className="text-2xl font-black text-emerald-400 font-mono">
-                {totalCartPrice.toLocaleString('tr-TR')} ₺
+                {totalCartPrice.toLocaleString('tr-TR')} $
               </span>
             </div>
           </div>
@@ -725,7 +725,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   >
                     <strong className="text-emerald-400 font-mono">{item.quantity}x</strong>
                     <span>{pkg.name}</span>
-                    <span className="text-slate-500">({(pkg.price * item.quantity).toLocaleString('tr-TR')} ₺)</span>
+                    <span className="text-slate-500">({(pkg.price * item.quantity).toLocaleString('tr-TR')} $)</span>
                   </span>
                 );
               })}
@@ -854,7 +854,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <span>{isDealerUser ? 'Bayilik Siparişi & Kredi Aktivasyonu:' : 'Sipariş & Aktivasyon:'}</span>
             </div>
             <ol className="list-decimal list-inside space-y-0.5 text-[11px] text-slate-300 pl-1">
-              <li>Yukarıdaki IBAN adresine <strong>{totalCartPrice.toLocaleString('tr-TR')} ₺</strong> transferini yapınız.</li>
+              <li>Yukarıdaki IBAN adresine <strong>{totalCartPrice.toLocaleString('tr-TR')} $</strong> transferini yapınız.</li>
               <li>Yukarıdaki yasal sözleşme onay kutucuğunu işaretleyiniz.</li>
               <li>Aşağıdaki butona tıklayarak dekontunuzu WhatsApp ile yöneticimize iletiniz.</li>
               <li>
@@ -883,8 +883,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <MessageSquare className="w-4 h-4 fill-current" />
               <span>
                 {isDealerUser 
-                  ? `Bayilik & Kredi Dekontunu WhatsApp ile Gönder (${totalCartPrice.toLocaleString('tr-TR')} ₺)` 
-                  : `Sepet Dekontunu WhatsApp ile Gönder (${totalCartPrice.toLocaleString('tr-TR')} ₺)`}
+                  ? `Bayilik & Kredi Dekontunu WhatsApp ile Gönder (${totalCartPrice.toLocaleString('tr-TR')} $)` 
+                  : `Sepet Dekontunu WhatsApp ile Gönder (${totalCartPrice.toLocaleString('tr-TR')} $)`}
               </span>
             </a>
 
@@ -919,4 +919,3 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     </div>
   );
 };
-

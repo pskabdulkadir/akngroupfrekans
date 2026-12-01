@@ -1106,7 +1106,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       <TrendingUp className="w-4 h-4 text-emerald-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-slate-100 font-mono">
-                      {(activeReseller.totalSalesAmount || 0).toLocaleString('tr-TR')} ₺
+                      {(activeReseller.totalSalesAmount || 0).toLocaleString('tr-TR')} $
                     </div>
                     <div className="text-[10px] text-slate-500">
                       Yönlendirilen üye cirosu
@@ -1120,7 +1120,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       <Award className="w-4 h-4 text-emerald-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-emerald-300 font-mono">
-                      {(activeReseller.totalEarnings || 0).toLocaleString('tr-TR')} ₺
+                      {(activeReseller.totalEarnings || 0).toLocaleString('tr-TR')} $
                     </div>
                     <div className="text-[10px] text-emerald-400/70 font-medium">
                       %{activeReseller.commissionRate || 20} hak ediş oranı
@@ -1134,7 +1134,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       <CheckCircle2 className="w-4 h-4 text-teal-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-teal-300 font-mono">
-                      {(activeReseller.paidEarnings || 0).toLocaleString('tr-TR')} ₺
+                      {(activeReseller.paidEarnings || 0).toLocaleString('tr-TR')} $
                     </div>
                     <div className="text-[10px] text-slate-500">
                       Hesaba aktarılan tutar
@@ -1148,7 +1148,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       <Clock className="w-4 h-4 text-amber-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-amber-300 font-mono">
-                      {(activeReseller.pendingEarnings || 0).toLocaleString('tr-TR')} ₺
+                      {(activeReseller.pendingEarnings || 0).toLocaleString('tr-TR')} $
                     </div>
                     <div className="text-[10px] text-amber-400/80">
                       Transfer edilecek
@@ -2002,7 +2002,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                           <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1.5">
                             <div className="flex items-baseline justify-between">
                               <span className="text-2xl font-black text-emerald-400 font-mono tracking-tight">
-                                {dp.priceText || `${dp.price} ₺`}
+                                {dp.priceText || `${dp.price} $`}
                               </span>
                               <span className="text-xs font-bold text-teal-300 font-mono bg-teal-950 px-2.5 py-1 rounded-xl border border-teal-500/40">
                                 +{dp.scanCredits} Seans
@@ -2010,7 +2010,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                             </div>
                             <div className="text-xs text-amber-300/90 font-semibold flex items-center gap-1">
                               <Zap className="w-3.5 h-3.5 text-amber-400" />
-                              <span>{dp.unitCostText || `${Math.round(dp.price / dp.scanCredits)} ₺ / Seans`}</span>
+                              <span>{dp.unitCostText || `${Math.round(dp.price / dp.scanCredits)} $ / Seans`}</span>
                             </div>
                           </div>
 
@@ -2540,10 +2540,10 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                                 {c.packageName}
                               </td>
                               <td className="py-3 px-4 text-right font-mono font-semibold text-slate-300">
-                                {(c.amount || 0).toLocaleString('tr-TR')} ₺
+                                {(c.amount || 0).toLocaleString('tr-TR')} $
                               </td>
                               <td className="py-3 px-4 text-right font-mono font-bold text-emerald-400">
-                                +{(c.commissionAmount || 0).toLocaleString('tr-TR')} ₺
+                                +{(c.commissionAmount || 0).toLocaleString('tr-TR')} $
                               </td>
                               <td className="py-3 px-4 text-center">
                                 {c.status === 'paid' && (
@@ -2607,7 +2607,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                     <div className="px-4 py-2 rounded-2xl bg-emerald-950/90 border border-emerald-500/50 text-right shrink-0">
                       <div className="text-[10px] text-emerald-400 font-semibold">Toplam Tutar:</div>
                       <div className="text-lg font-black font-mono text-emerald-300">
-                        {invoices.reduce((acc, i) => acc + (i.grandTotal || 0), 0).toLocaleString('tr-TR')} ₺
+                        {invoices.reduce((acc, i) => acc + (i.grandTotal || 0), 0).toLocaleString('tr-TR')} $
                       </div>
                     </div>
                   </div>
@@ -2692,15 +2692,15 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono text-slate-300">
-                                {inv.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                {inv.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono text-teal-400">
-                                {inv.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                {inv.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono font-black text-emerald-400 text-sm">
-                                {inv.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                {inv.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                               </td>
 
                               <td className="py-3.5 px-4 text-center font-mono text-[11px] text-slate-400">
@@ -2869,7 +2869,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                 </div>
                 <div className="text-right">
                   <div className="text-[11px] text-slate-400">Ödenecek Tutar:</div>
-                  <div className="text-xl font-black text-emerald-400 font-mono">{selectedPkgForOrder.priceText || `${selectedPkgForOrder.price} ₺`}</div>
+                  <div className="text-xl font-black text-emerald-400 font-mono">{selectedPkgForOrder.priceText || `${selectedPkgForOrder.price} $`}</div>
                 </div>
               </div>
 

@@ -67,7 +67,9 @@ import {
   adminRejectDealer,
   adminCreateDealerDirectly,
   adminAddCreditsToMember,
-  getWhatsAppDealerApplicationUrl
+  getWhatsAppDealerApplicationUrl,
+  auditDealerStatusConsistency,
+  DealerAuditResult
 } from '../utils/authManager';
 import { 
   adminGetAllDeviceSessions, 
@@ -121,10 +123,12 @@ import {
   DEFAULT_ISSUER_INFO,
   numberToTurkishWords
 } from '../utils/invoiceManager';
+import { signInFirebaseAdmin } from '../lib/firebase';
 import { DealerDetails, ScanResult } from '../types';
 import { ResellerDetailModal } from './ResellerDetailModal';
 import { DigitalInvoiceModal } from './DigitalInvoiceModal';
 import { CampaignsManagerAdminTab } from './CampaignsManagerAdminTab';
+import { MaintenanceControlCard } from './MaintenanceScreen';
 import { 
   downloadInvoicePDF, 
   shareInvoiceViaWhatsAppWithPDF 
@@ -140,11 +144,13 @@ import {
 interface AdminPanelModalProps {
   onClose: () => void;
   onMemberUpdated?: () => void;
+  currentAdmin?: { uid: string; email?: string; fullName?: string } | null;
 }
 
 export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onClose,
   onMemberUpdated,
+  currentAdmin,
 }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [adminEmailInput, setAdminEmailInput] = useState<string>('psikologabdulkadirkan@gmail.com');
@@ -267,6 +273,23 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
   // Dealer Applications & Manual Dealer Addition State
   const [dealerSearch, setDealerSearch] = useState<string>('');
   const [dealerFilter, setDealerFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [auditResult, setAuditResult] = useState<DealerAuditResult | null>(null);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [isAuditing, setIsAuditing] = useState<boolean>(false);
+
+  const runDealerAudit = async () => {
+    setIsAuditing(true);
+    setAuditError(null);
+    try {
+      setAuditResult(await auditDealerStatusConsistency());
+    } catch (err) {
+      console.error('Bayi tutarlılık taraması başarısız:', err);
+      setAuditResult(null);
+      setAuditError('Tarama tamamlanamadı: Firestore okunamadı. Bağlantıyı kontrol edip tekrar deneyin. Bu bir "uyuşmazlık yok" sonucu değildir.');
+    } finally {
+      setIsAuditing(false);
+    }
+  };
   const [selectedDealerUser, setSelectedDealerUser] = useState<UserMember | null>(null);
   const [showApproveDealerModal, setShowApproveDealerModal] = useState<boolean>(false);
   const [showRejectDealerModal, setShowRejectDealerModal] = useState<boolean>(false);
@@ -709,7 +732,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
       kdvTotal: vatCalc.vatAmount,
       grandTotal: vatCalc.grossAmount,
       grandTotalInWords: numberToTurkishWords(vatCalc.grossAmount),
-      currency: 'TRY',
+      currency: 'USD',
       paymentMethod: 'HAVALE_EFT',
       invoiceType: 'SATIS',
       notes: '509 Sıra No\'lu VUK Genel Tebliği uyarınca e-Arşiv Fatura olarak elektronik ortamda tanzim edilmiştir.',
@@ -738,7 +761,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setDpFormName('');
     setDpFormCredits(30);
     setDpFormPrice(4950);
-    setDpFormPriceText('4.950 ₺');
+    setDpFormPriceText('4.950 $');
     setDpFormBadge('YENİ');
     setDpFormPopular(false);
     setDpFormTargetAudience('');
@@ -753,7 +776,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setDpFormName(pkg.name);
     setDpFormCredits(pkg.scanCredits || 30);
     setDpFormPrice(pkg.price || 0);
-    setDpFormPriceText(pkg.priceText || `${pkg.price} ₺`);
+    setDpFormPriceText(pkg.priceText || `${pkg.price} $`);
     setDpFormBadge(pkg.badge || '');
     setDpFormPopular(Boolean(pkg.popular));
     setDpFormTargetAudience(pkg.targetAudience || '');
@@ -783,11 +806,11 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
       name: dpFormName.trim(),
       scanCredits: creditsNum,
       price: priceNum,
-      priceText: dpFormPriceText.trim() || `${priceNum.toLocaleString('tr-TR')} ₺`,
+      priceText: dpFormPriceText.trim() || `${priceNum.toLocaleString('tr-TR')} $`,
       badge: dpFormBadge.trim(),
       popular: dpFormPopular,
       targetAudience: dpFormTargetAudience.trim() || 'Bayilik & Frekans Terapistleri',
-      unitCostText: dpFormUnitCostText.trim() || `${unitPrice} ₺ / Seans Maliyeti`,
+      unitCostText: dpFormUnitCostText.trim() || `${unitPrice} $ / Seans Maliyeti`,
       features: features.length > 0 ? features : [`${creditsNum} Adet Tarama & Seans Kredisi`, 'Bayi Paneli & Raporlama']
     };
 
@@ -888,9 +911,14 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     }
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (verifyAdminCredentials(adminEmailInput, adminPasswordInput) || verifyAdminCredentials(adminPasswordInput)) {
+      if (adminPasswordInput === ADMIN_PASSWORD) {
+        const normalizedEmail = adminEmailInput.trim().toLowerCase();
+        const firebaseEmail = ADMIN_EMAILS.includes(normalizedEmail) ? normalizedEmail : ADMIN_EMAILS[0];
+        await signInFirebaseAdmin(firebaseEmail, adminPasswordInput);
+      }
       setIsAuthenticated(true);
       setLoginError(false);
       loadMembers();
@@ -1166,7 +1194,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     const res = await adminAddCreditsToMember(member.uid, credits);
     if (res.success) {
       await adminSetMemberAccess(member.uid, true, null);
-      setActionSuccessMsg(`Sipariş Onaylandı: ${member.fullName} hesabına +${credits} Seans Kredisi tanımlandı (${price.toLocaleString('tr-TR')} ₺).`);
+      setActionSuccessMsg(`Sipariş Onaylandı: ${member.fullName} hesabına +${credits} Seans Kredisi tanımlandı (${price.toLocaleString('tr-TR')} $).`);
       loadMembers();
       if (onMemberUpdated) onMemberUpdated();
       setTimeout(() => setActionSuccessMsg(null), 4000);
@@ -1234,7 +1262,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setPkgFormIsUnlimited(pkg.days === null && !pkg.isDemo);
     setPkgFormDays(pkg.days ? pkg.days.toString() : '');
     setPkgFormPrice(pkg.price.toString());
-    setPkgFormPriceText(pkg.priceText || `${pkg.price.toLocaleString('tr-TR')} ₺`);
+    setPkgFormPriceText(pkg.priceText || `${pkg.price.toLocaleString('tr-TR')} $`);
     setPkgFormBadge(pkg.badge || '');
     setPkgFormPopular(Boolean(pkg.popular));
     setPkgFormIsDemo(Boolean(pkg.isDemo));
@@ -1254,12 +1282,12 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setPkgFormIsUnlimited(true);
     setPkgFormDays('30');
     setPkgFormPrice('4950');
-    setPkgFormPriceText('4.950 ₺');
+    setPkgFormPriceText('4.950 $');
     setPkgFormBadge('YENİ');
     setPkgFormPopular(false);
     setPkgFormIsDemo(false);
     setPkgFormTargetAudience('Frekans Terapistleri & Bayiler');
-    setPkgFormUnitCostText('165 ₺ / Seans');
+    setPkgFormUnitCostText('165 $ / Seans');
     setPkgFormFeaturesText('30 Adet Tarama & Seans Kredisi\nCanlı Frekans Yüklemesi & PDF Raporu\nBayi Paneli & Raporlama');
   };
 
@@ -1283,15 +1311,15 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
       id: pkgFormId || `pkg-${Date.now()}`,
       name: pkgFormName.trim(),
       scanCredits: creditsNum,
-      durationText: pkgFormDurationText.trim() || `${creditsNum} Seans Kredisi (${unitPrice} ₺/Seans)`,
+      durationText: pkgFormDurationText.trim() || `${creditsNum} Seans Kredisi (${unitPrice} $/Seans)`,
       days: null,
       price: priceNum,
-      priceText: pkgFormPriceText.trim() || (priceNum === 0 ? '0 ₺ (Ücretsiz)' : `${priceNum.toLocaleString('tr-TR')} ₺`),
+      priceText: pkgFormPriceText.trim() || (priceNum === 0 ? '0 $ (Ücretsiz)' : `${priceNum.toLocaleString('tr-TR')} $`),
       badge: pkgFormBadge.trim() || undefined,
       popular: pkgFormPopular,
       isDemo: pkgFormIsDemo,
       targetAudience: pkgFormTargetAudience.trim() || 'Bayilik & Frekans Terapistleri',
-      unitCostText: pkgFormUnitCostText.trim() || `${unitPrice} ₺ / Seans`,
+      unitCostText: pkgFormUnitCostText.trim() || `${unitPrice} $ / Seans`,
       features: featuresList.length > 0 ? featuresList : [`${creditsNum} Adet Tarama & Seans Kredisi`, 'Tüm Biyo-Rezonans Özellikleri'],
     };
 
@@ -1303,7 +1331,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
         name: updatedPkg.name,
         scanCredits: creditsNum,
         price: priceNum,
-        priceText: updatedPkg.priceText || `${priceNum.toLocaleString('tr-TR')} ₺`,
+        priceText: updatedPkg.priceText || `${priceNum.toLocaleString('tr-TR')} $`,
         badge: updatedPkg.badge,
         popular: updatedPkg.popular,
         targetAudience: updatedPkg.targetAudience,
@@ -1478,6 +1506,12 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {isAuthenticated && (
+          <MaintenanceControlCard
+            updatedBy={currentAdmin ? `${currentAdmin.uid} (${currentAdmin.email || currentAdmin.fullName || 'yönetici'})` : 'yerel-yonetici'}
+          />
+        )}
 
         {/* Tab Switcher if Authenticated */}
         {isAuthenticated && (
@@ -1894,7 +1928,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
 
                                 <span className="px-2.5 py-0.5 rounded-full bg-teal-500/10 text-teal-300 border border-teal-500/20 text-[10px] font-semibold flex items-center gap-1">
                                   <ShoppingCart className="w-3 h-3 text-teal-400" />
-                                  <span>Sepet: <strong>{cartBadges.join(', ')} ({cartTotalPrice.toLocaleString('tr-TR')} ₺ • +{cartTotalCredits} Kredi)</strong></span>
+                                  <span>Sepet: <strong>{cartBadges.join(', ')} ({cartTotalPrice.toLocaleString('tr-TR')} $ • +{cartTotalCredits} Kredi)</strong></span>
                                 </span>
 
                                 <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold flex items-center gap-1">
@@ -1937,7 +1971,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                   className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-[11px] font-extrabold shadow-sm flex items-center gap-1 cursor-pointer"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
-                                  <span>Sepet Siparişini Onayla (+{cartTotalCredits} Kredi • {cartTotalPrice.toLocaleString('tr-TR')} ₺)</span>
+                                  <span>Sepet Siparişini Onayla (+{cartTotalCredits} Kredi • {cartTotalPrice.toLocaleString('tr-TR')} $)</span>
                                 </button>
                               )}
 
@@ -2118,7 +2152,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                 <span>{pkg.scanCredits || 30} Seans Kredisi</span>
                               </div>
                               <div className="flex items-center gap-2 text-slate-400 text-xs font-mono">
-                                <span className="font-bold text-slate-200">{pkg.priceText || `${pkg.price.toLocaleString('tr-TR')} ₺`}</span>
+                                <span className="font-bold text-slate-200">{pkg.priceText || `${pkg.price.toLocaleString('tr-TR')} $`}</span>
                                 {pkg.unitCostText && (
                                   <span className="text-teal-400 text-[11px]">({pkg.unitCostText})</span>
                                 )}
@@ -2207,7 +2241,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       <TrendingUp className="w-4 h-4 text-teal-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-teal-300 font-mono">
-                      {resellers.reduce((sum, r) => sum + (r.totalSalesAmount || 0), 0).toLocaleString('tr-TR')} ₺
+                      {resellers.reduce((sum, r) => sum + (r.totalSalesAmount || 0), 0).toLocaleString('tr-TR')} $
                     </div>
                     <div className="text-[10px] text-slate-500">
                       Bayiler üzerinden gerçekleşen satışlar
@@ -2220,10 +2254,10 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       <Award className="w-4 h-4 text-emerald-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-emerald-300 font-mono">
-                      {resellers.reduce((sum, r) => sum + (r.totalEarnings || 0), 0).toLocaleString('tr-TR')} ₺
+                      {resellers.reduce((sum, r) => sum + (r.totalEarnings || 0), 0).toLocaleString('tr-TR')} $
                     </div>
                     <div className="text-[10px] text-emerald-400/80">
-                      Ödenen: {resellers.reduce((sum, r) => sum + (r.paidEarnings || 0), 0).toLocaleString('tr-TR')} ₺
+                      Ödenen: {resellers.reduce((sum, r) => sum + (r.paidEarnings || 0), 0).toLocaleString('tr-TR')} $
                     </div>
                   </div>
 
@@ -2233,7 +2267,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       <Clock className="w-4 h-4 text-amber-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-amber-300 font-mono">
-                      {commissions.filter(c => c.status === 'pending').reduce((sum, c) => sum + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')} ₺
+                      {commissions.filter(c => c.status === 'pending').reduce((sum, c) => sum + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')} $
                     </div>
                     <div className="text-[10px] text-amber-400/80">
                       {commissions.filter(c => c.status === 'pending').length} Onay Bekleyen İşlem
@@ -2440,11 +2474,11 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                 </div>
                                 <div>
                                   <span className="text-[10px] text-slate-500 block">Toplam Ciro</span>
-                                  <span className="text-xs font-bold text-slate-200">{(r.totalSalesAmount || 0).toLocaleString('tr-TR')} ₺</span>
+                                  <span className="text-xs font-bold text-slate-200">{(r.totalSalesAmount || 0).toLocaleString('tr-TR')} $</span>
                                 </div>
                                 <div>
                                   <span className="text-[10px] text-slate-500 block">Toplam Komisyon</span>
-                                  <span className="text-xs font-bold text-teal-300">{(r.totalEarnings || 0).toLocaleString('tr-TR')} ₺</span>
+                                  <span className="text-xs font-bold text-teal-300">{(r.totalEarnings || 0).toLocaleString('tr-TR')} $</span>
                                 </div>
                               </div>
 
@@ -2972,10 +3006,10 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                     {c.packageName}
                                   </td>
                                   <td className="py-3 px-4 text-right font-mono font-semibold text-slate-300">
-                                    {(c.amount || 0).toLocaleString('tr-TR')} ₺
+                                    {(c.amount || 0).toLocaleString('tr-TR')} $
                                   </td>
                                   <td className="py-3 px-4 text-right font-mono font-bold text-emerald-400">
-                                    +{(c.commissionAmount || 0).toLocaleString('tr-TR')} ₺
+                                    +{(c.commissionAmount || 0).toLocaleString('tr-TR')} $
                                     <span className="text-[10px] text-slate-500 block">%{c.rate}</span>
                                   </td>
                                   <td className="py-3 px-4 text-center">
@@ -3153,7 +3187,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                       </span>
                                     </td>
                                     <td className="py-3.5 px-4 text-right font-mono font-black text-emerald-400 text-sm">
-                                      {order.priceText || `${order.price.toLocaleString('tr-TR')} ₺`}
+                                      {order.priceText || `${order.price.toLocaleString('tr-TR')} $`}
                                     </td>
                                     <td className="py-3.5 px-4 text-slate-300 max-w-xs truncate text-[11px]">
                                       {order.paymentReference || <span className="text-slate-500 italic">Belirtilmedi</span>}
@@ -3270,6 +3304,67 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
             {adminTab === 'dealers' && (
               <div className="space-y-6">
                 
+                <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs text-slate-400">
+                      Salt okunur tutarlılık taraması: hiçbir bayi kaydı değiştirilmez.
+                    </div>
+                    <button
+                      onClick={runDealerAudit}
+                      disabled={isAuditing}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-emerald-300 border border-emerald-500/30 hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    >
+                      {isAuditing ? 'Taranıyor...' : 'Tutarlılık Taraması'}
+                    </button>
+                  </div>
+                  {auditError && (
+                    <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl p-2">{auditError}</div>
+                  )}
+                  {auditResult && (
+                    <div className="space-y-3">
+                      <div className="text-[11px] text-slate-500">
+                        Taranan kayıt: {auditResult.scannedCount}
+                        {auditResult.truncated && ' · Bazı koleksiyonlarda limit (500) aşıldı; liste eksik olabilir.'}
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="text-xs font-semibold text-sky-300">Onay Bekleyen Hesaplar ({auditResult.pending.length})</div>
+                        {auditResult.pending.length === 0 ? (
+                          <div className="text-[11px] text-slate-500">Onay bekleyen hesap yok.</div>
+                        ) : (
+                          <ul className="space-y-1.5 max-h-48 overflow-y-auto">
+                            {auditResult.pending.map((item) => (
+                              <li key={item.key} className="text-[11px] text-sky-200 bg-slate-900 rounded-lg p-2 border border-sky-500/20 break-all">
+                                <span className="font-semibold">{item.email || item.uid}</span>
+                                <span className="block text-slate-500">
+                                  kaynak={item.source} · dealerStatus={item.dealerStatus ?? '-'} · role={item.role ?? '-'}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="text-xs font-semibold text-amber-300">Uyuşmazlıklar ({auditResult.findings.length})</div>
+                        {auditResult.findings.length === 0 ? (
+                          <div className="text-xs text-emerald-300">Uyuşmazlık bulunmadı.</div>
+                        ) : (
+                          <ul className="space-y-1.5 max-h-60 overflow-y-auto">
+                            {auditResult.findings.map((item) => (
+                              <li key={item.key} className="text-[11px] text-amber-200 bg-slate-900 rounded-lg p-2 border border-amber-500/20 break-all">
+                                <span className="font-semibold">{item.email || item.uid}</span>
+                                <span className="block">{item.issues.join(' · ')}</span>
+                                <span className="block text-slate-500">
+                                  kaynak={item.source} · role={item.role ?? '-'} · dealerStatus={item.dealerStatus ?? '-'} · isApproved={String(item.isApproved)} · isAllowed={String(item.isAllowed)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 {/* Search & Filter Bar */}
                 <div className="flex flex-col sm:flex-row items-center gap-3 justify-between bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
                   <div className="relative w-full sm:w-80">
@@ -3620,13 +3715,13 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
 
                           <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
                             <div className="flex items-baseline justify-between">
-                              <span className="text-xl font-black text-emerald-400 font-mono">{dp.priceText || `${dp.price} ₺`}</span>
+                              <span className="text-xl font-black text-emerald-400 font-mono">{dp.priceText || `${dp.price} $`}</span>
                               <span className="text-xs font-bold text-teal-300 font-mono bg-teal-950/60 px-2 py-0.5 rounded-lg border border-teal-500/30">
                                 {dp.scanCredits} Seans
                               </span>
                             </div>
                             <div className="text-[11px] text-amber-300/90 font-medium">
-                              {dp.unitCostText || `${Math.round(dp.price / dp.scanCredits)} ₺ / Seans`}
+                              {dp.unitCostText || `${Math.round(dp.price / dp.scanCredits)} $ / Seans`}
                             </div>
                           </div>
 
@@ -4007,7 +4102,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     <div>
                       <div className="text-[11px] font-semibold text-slate-400">Toplam Faturalanan Ciro</div>
                       <div className="text-xl font-mono font-bold text-emerald-400">
-                        {invoices.reduce((acc, i) => acc + (i.grandTotal || 0), 0).toLocaleString('tr-TR')} ₺
+                        {invoices.reduce((acc, i) => acc + (i.grandTotal || 0), 0).toLocaleString('tr-TR')} $
                       </div>
                     </div>
                   </div>
@@ -4019,7 +4114,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     <div>
                       <div className="text-[11px] font-semibold text-slate-400">Tahakkuk Eden KDV (%20)</div>
                       <div className="text-xl font-mono font-bold text-teal-300">
-                        {invoices.reduce((acc, i) => acc + (i.kdvTotal || 0), 0).toLocaleString('tr-TR')} ₺
+                        {invoices.reduce((acc, i) => acc + (i.kdvTotal || 0), 0).toLocaleString('tr-TR')} $
                       </div>
                     </div>
                   </div>
@@ -4145,15 +4240,15 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono text-slate-300">
-                                {inv.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                {inv.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono text-teal-400">
-                                {inv.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                {inv.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono font-black text-emerald-400 text-sm">
-                                {inv.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                {inv.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                               </td>
 
                               <td className="py-3.5 px-4 text-center font-mono text-[11px] text-slate-400">
@@ -4630,7 +4725,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                         setPkgFormCredits(cr);
                         const priceVal = parseFloat(pkgFormPrice) || 0;
                         const unitVal = Math.round(priceVal / cr);
-                        setPkgFormUnitCostText(`${unitVal} ₺ / Seans`);
+                        setPkgFormUnitCostText(`${unitVal} $ / Seans`);
                       }}
                       placeholder="30"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-emerald-500/50 text-emerald-300 font-mono font-bold text-xs focus:border-emerald-400"
@@ -4638,7 +4733,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-slate-300 font-semibold">Paket Fiyatı (TL):</label>
+                    <label className="text-slate-300 font-semibold">Paket Fiyatı ($):</label>
                     <input
                       type="number"
                       required
@@ -4647,9 +4742,9 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       onChange={(e) => {
                         setPkgFormPrice(e.target.value);
                         const val = parseFloat(e.target.value) || 0;
-                        setPkgFormPriceText(val === 0 ? '0 ₺ (Ücretsiz)' : `${val.toLocaleString('tr-TR')} ₺`);
+                        setPkgFormPriceText(val === 0 ? '0 $ (Ücretsiz)' : `${val.toLocaleString('tr-TR')} $`);
                         const unitVal = Math.round(val / (pkgFormCredits || 1));
-                        setPkgFormUnitCostText(`${unitVal} ₺ / Seans`);
+                        setPkgFormUnitCostText(`${unitVal} $ / Seans`);
                       }}
                       placeholder="4950"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-teal-500"
@@ -4662,7 +4757,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={pkgFormPriceText}
                       onChange={(e) => setPkgFormPriceText(e.target.value)}
-                      placeholder="4.950 ₺"
+                      placeholder="4.950 $"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-teal-500"
                     />
                   </div>
@@ -4686,7 +4781,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={pkgFormUnitCostText}
                       onChange={(e) => setPkgFormUnitCostText(e.target.value)}
-                      placeholder="e.g. 165 ₺ / Seans"
+                      placeholder="e.g. 165 $ / Seans"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-teal-500"
                     />
                   </div>
@@ -4699,7 +4794,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={pkgFormDurationText}
                       onChange={(e) => setPkgFormDurationText(e.target.value)}
-                      placeholder="e.g. 30 Seans Kredisi (165 ₺/Seans)"
+                      placeholder="e.g. 30 Seans Kredisi (165 $/Seans)"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-teal-500"
                     />
                   </div>
@@ -5505,7 +5600,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                   </div>
 
                   <div className="space-y-1">
-                    <label className="font-semibold text-slate-300">Paket Fiyatı (TL) *</label>
+                    <label className="font-semibold text-slate-300">Paket Fiyatı ($) *</label>
                     <input
                       type="number"
                       min="0"
@@ -5514,7 +5609,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       onChange={(e) => {
                         const val = Number(e.target.value) || 0;
                         setDpFormPrice(val);
-                        setDpFormPriceText(`${val.toLocaleString('tr-TR')} ₺`);
+                        setDpFormPriceText(`${val.toLocaleString('tr-TR')} $`);
                       }}
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 font-mono font-bold outline-none focus:border-teal-500"
                     />
@@ -5526,7 +5621,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={dpFormPriceText}
                       onChange={(e) => setDpFormPriceText(e.target.value)}
-                      placeholder="Örn: 4.950 ₺"
+                      placeholder="Örn: 4.950 $"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold outline-none focus:border-teal-500"
                     />
                   </div>
@@ -5550,7 +5645,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={dpFormUnitCostText}
                       onChange={(e) => setDpFormUnitCostText(e.target.value)}
-                      placeholder="Örn: 165 ₺ / Seans Maliyeti"
+                      placeholder="Örn: 165 $ / Seans Maliyeti"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 outline-none focus:border-teal-500"
                     />
                   </div>
@@ -5903,7 +5998,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-slate-300 font-semibold">Toplam Tutar (KDV Dahil, ₺) *</label>
+                      <label className="text-slate-300 font-semibold">Toplam Tutar (KDV Dahil, $) *</label>
                       <input
                         type="number"
                         min="1"
@@ -5921,19 +6016,19 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     <div className="flex items-center justify-between text-slate-400">
                       <span>KDV Hariç Tutar:</span>
                       <span className="font-mono text-slate-200">
-                        {calculateVAT(customInvGrossAmount, 20).netAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                        {calculateVAT(customInvGrossAmount, 20).netAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-slate-400">
                       <span>Hesaplanan KDV (%20):</span>
                       <span className="font-mono text-teal-400">
-                        {calculateVAT(customInvGrossAmount, 20).vatAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                        {calculateVAT(customInvGrossAmount, 20).vatAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-emerald-400 font-bold border-t border-slate-800 pt-1">
                       <span>Ödenecek Toplam Tutar:</span>
                       <span className="font-mono text-sm">
-                        {Number(customInvGrossAmount).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                        {Number(customInvGrossAmount).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                       </span>
                     </div>
                   </div>
@@ -5998,7 +6093,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Toplam Tutar:</span>
-                  <span className="font-mono font-bold text-emerald-400">{invoiceToDelete.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                  <span className="font-mono font-bold text-emerald-400">{invoiceToDelete.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Tarih:</span>

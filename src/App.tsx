@@ -42,9 +42,16 @@ import { AuraJournalModal } from './components/AuraJournalModal';
 import { DemoCountdownBanner } from './components/DemoCountdownBanner';
 import { DemoExpiredModal } from './components/DemoExpiredModal';
 import { CampaignsModal } from './components/CampaignsModal';
+import { MaintenanceScreen } from './components/MaintenanceScreen';
+import { WelcomeScreen } from './components/WelcomeScreen';
+import { canBypassMaintenance, DEFAULT_MAINTENANCE_MESSAGE, MaintenanceState, subscribeToMaintenance } from './utils/maintenanceManager';
 import { DiseaseHealingProtocol } from './data/diseaseHealingLibrary';
 import { ActiveTab, ScanResult } from './types';
-import { getScanHistory, saveScanResult, deleteScanResult, clearScanHistory, syncScansFromFirestore } from './utils/storage';
+import { getUserScanHistory, saveScanResult, deleteScanResult, clearScanHistory, clearLocalScanCache, syncUserScansFromFirestore } from './utils/storage';
+import { clearLocalJournalCache } from './services/aiJournalAnalyzer';
+import { clearSessionScopedStorage } from './utils/sessionScopedStorage';
+import { pruneSyncedDigitalInvoices } from './utils/invoiceManager';
+import { signOutFirebaseAuth } from './lib/firebase';
 import { soundEngine } from './utils/soundEngine';
 import { voiceAssistant } from './utils/voiceAssistant';
 import { exportScanReportToPDF } from './utils/pdfExport';
@@ -67,8 +74,9 @@ import {
 import { 
   initializeDeviceDemo, 
   subscribeToDeviceDemo, 
-  getDeviceDemoStatus, 
-  DeviceDemoStatus 
+  getDeviceDemoStatus,
+  startDeviceDemoSession,
+  DeviceDemoStatus
 } from './utils/deviceDemoManager';
 import {
   parseCurrentUrlState,
@@ -88,8 +96,9 @@ export default function App() {
   // 1. Navigation & History State
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => initialNav.activeTab || 'camera');
   const [tabHistory, setTabHistory] = useState<ActiveTab[]>(() => initialNav.tabHistory || []);
-  const [scanHistory, setScanHistory] = useState<ScanResult[]>(() => getScanHistory());
-  const [currentReport, setCurrentReport] = useState<ScanResult | null>(() => findScanReportById(initialNav.reportId));
+  const [currentUser, setCurrentUser] = useState<UserMember | null>(() => getActiveMemberSession());
+  const [scanHistory, setScanHistory] = useState<ScanResult[]>(() => getUserScanHistory(currentUser?.uid));
+  const [currentReport, setCurrentReport] = useState<ScanResult | null>(() => findScanReportById(scanHistory, initialNav.reportId));
 
   // 2. Frequency Loading & Treatment State
   const [activeTreatment, setActiveTreatment] = useState<TreatmentSelection | null>(() => initialNav.activeTreatment || null);
@@ -100,8 +109,8 @@ export default function App() {
   // 3. Comparison Modal State
   const [comparisonPair, setComparisonPair] = useState<{ pre: ScanResult; post: ScanResult; name: string } | null>(() => {
     if (initialNav.comparisonPreId && initialNav.comparisonPostId) {
-      const pre = findScanReportById(initialNav.comparisonPreId);
-      const post = findScanReportById(initialNav.comparisonPostId);
+      const pre = findScanReportById(scanHistory, initialNav.comparisonPreId);
+      const post = findScanReportById(scanHistory, initialNav.comparisonPostId);
       if (pre && post) {
         return { pre, post, name: initialNav.comparisonName || 'Biyo-Akustik Karşılaştırma' };
       }
@@ -113,22 +122,16 @@ export default function App() {
   const [isAudioPlaying, setIsAudioPlaying] = useState<boolean>(false);
 
   // 5. Membership & Authentication State
-  const [currentUser, setCurrentUser] = useState<UserMember | null>(() => getActiveMemberSession());
   const [demoStatus, setDemoStatus] = useState<DeviceDemoStatus>(() => getDeviceDemoStatus());
   const [isGuestDemoActive, setIsGuestDemoActive] = useState<boolean>(() => {
     const st = getDeviceDemoStatus();
     return Boolean(st.isStarted && !st.isExpired && st.remainingSeconds > 0);
   });
   const [isExpiredModalDismissed, setIsExpiredModalDismissed] = useState<boolean>(false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(() => {
-    if (initialNav.activeModal === 'auth') return true;
-    const member = getActiveMemberSession();
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(() => initialNav.activeModal === 'auth');
+  const [isWelcomeOpen, setIsWelcomeOpen] = useState<boolean>(() => {
     const st = getDeviceDemoStatus();
-    // Link ilk tıklandığında: Demo otomatik başlamaz, Bayi Giriş & Üye Paneli açılır
-    if (!member && !st.isStarted && !st.isExpired) {
-      return true;
-    }
-    return false;
+    return !getActiveMemberSession() && !st.isStarted;
   });
   const [authModalInitialMode, setAuthModalInitialMode] = useState<'login' | 'register' | 'dealer'>('login');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(() => initialNav.activeModal === 'payment');
@@ -168,6 +171,12 @@ export default function App() {
 
   // 7. Offline Network Status
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
+
+  const [maintenance, setMaintenance] = useState<MaintenanceState>({
+    enabled: false,
+    message: DEFAULT_MAINTENANCE_MESSAGE,
+  });
+  useEffect(() => subscribeToMaintenance(setMaintenance), []);
 
   // Compute current active modal key for URL sync
   const getActiveModalKey = useCallback((): string | null => {
@@ -466,7 +475,7 @@ export default function App() {
       }
 
       if (parsed.reportId) {
-        const rep = findScanReportById(parsed.reportId);
+        const rep = findScanReportById(getUserScanHistory(getActiveMemberSession()?.uid), parsed.reportId);
         setCurrentReport(rep);
       } else if (parsed.activeModal !== 'report') {
         setCurrentReport(null);
@@ -486,8 +495,9 @@ export default function App() {
       }
 
       if (parsed.comparisonPreId && parsed.comparisonPostId) {
-        const pre = findScanReportById(parsed.comparisonPreId);
-        const post = findScanReportById(parsed.comparisonPostId);
+        const history = getUserScanHistory(getActiveMemberSession()?.uid);
+        const pre = findScanReportById(history, parsed.comparisonPreId);
+        const post = findScanReportById(history, parsed.comparisonPostId);
         if (pre && post) {
           setComparisonPair({ pre, post, name: parsed.comparisonName || 'Karşılaştırma Raporu' });
         }
@@ -543,20 +553,50 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  // Sync scan history with Firestore cloud
+  const clearMemberScopedState = (uid?: string) => {
+    clearLocalScanCache(uid);
+    clearLocalJournalCache(uid);
+    setScanHistory([]);
+    setCurrentReport(null);
+    setLastPreScan(null);
+    saveLastPreScan(null);
+    setComparisonPair(null);
+    setActiveTreatment(null);
+    setPendingComparisonTreatment(null);
+    setAutoStartPostScan(false);
+  };
+
+  const memberUidRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    syncScansFromFirestore().then((scans) => {
-      if (scans && scans.length > 0) {
-        setScanHistory(scans);
-      }
+    const uid = currentUser?.uid ?? null;
+    const previousUid = memberUidRef.current;
+    memberUidRef.current = uid;
+    if (previousUid === undefined || previousUid === uid) return;
+    clearMemberScopedState(previousUid ?? undefined);
+    if (previousUid) {
+      clearSessionScopedStorage();
+      pruneSyncedDigitalInvoices(previousUid);
+    }
+  }, [currentUser?.uid]);
+
+  // Scan history is scoped to the signed-in member; a member switch never shows the previous member's records.
+  useEffect(() => {
+    const uid = currentUser?.uid;
+    setScanHistory(getUserScanHistory(uid));
+    if (!uid) return;
+
+    let isActive = true;
+    syncUserScansFromFirestore(uid, currentUser?.email).then((scans) => {
+      if (isActive) setScanHistory(scans);
     });
 
-    const handleScansUpdated = () => {
-      setScanHistory(getScanHistory());
-    };
+    const handleScansUpdated = () => setScanHistory(getUserScanHistory(uid));
     window.addEventListener('aurabio_scans_updated', handleScansUpdated);
-    return () => window.removeEventListener('aurabio_scans_updated', handleScansUpdated);
-  }, []);
+    return () => {
+      isActive = false;
+      window.removeEventListener('aurabio_scans_updated', handleScansUpdated);
+    };
+  }, [currentUser?.uid, currentUser?.email]);
 
   // Multi-layer cross-browser device demo timer and Firestore sync
   useEffect(() => {
@@ -666,6 +706,7 @@ export default function App() {
 
   const handleLogout = () => {
     logoutMemberSession();
+    void signOutFirebaseAuth();
     setCurrentUser(null);
     setIsAuthModalOpen(true);
   };
@@ -674,21 +715,21 @@ export default function App() {
     if (!currentUser?.uid) return;
     const refreshed = await fetchMemberProfile(currentUser.uid);
     if (refreshed) {
+      const isDealerAccount = refreshed.role === 'dealer' || Boolean(refreshed.dealerDetails);
+      if (isDealerAccount && refreshed.dealerStatus !== 'approved') clearMemberScopedState(refreshed.uid);
       setCurrentUser(refreshed);
     }
   };
+
+  const scanOwner = currentUser ? { uid: currentUser.uid, email: currentUser.email, fullName: currentUser.fullName } : undefined;
 
   const handleScanComplete = (result: ScanResult) => {
     if (currentUser && !checkMemberAccess(currentUser).isAllowed) {
       alert('Hesabınız yönetici onayı bekliyor; tarama kaydedilemedi.');
       return;
     }
-    saveScanResult(result, {
-      uid: currentUser?.uid,
-      email: currentUser?.email,
-      fullName: currentUser?.fullName
-    });
-    setScanHistory((prev) => [result, ...prev.filter(s => s.id !== result.id)]);
+    saveScanResult(result, scanOwner);
+    setScanHistory(getUserScanHistory(currentUser?.uid));
 
     // Deduct credit from Dealer/Reseller credit pool in real-time
     // (Atomic Firestore transaction + unique requestId prevents double-spend on double triggers)
@@ -766,8 +807,8 @@ export default function App() {
 
     if (preScan) {
       const postScan = generatePostScanComparisonResult(preScan, treatment);
-      saveScanResult(postScan);
-      setScanHistory((prev) => [postScan, ...prev]);
+      saveScanResult(postScan, scanOwner);
+      setScanHistory(getUserScanHistory(currentUser?.uid));
       setLastPreScan(postScan);
       saveLastPreScan(postScan);
 
@@ -788,12 +829,12 @@ export default function App() {
   };
 
   const handleClearHistory = () => {
-    clearScanHistory();
+    clearScanHistory(currentUser?.uid);
     setScanHistory([]);
   };
 
   const handleDeleteScan = (id: string) => {
-    deleteScanResult(id);
+    deleteScanResult(id, currentUser?.uid);
     setScanHistory((prev) => prev.filter((item) => item.id !== id));
   };
 
@@ -826,6 +867,69 @@ export default function App() {
     isCampaignsModalOpen ||
     isResellerDashboardOpen
   );
+
+  const isMaintenanceBlocked = maintenance.enabled && !canBypassMaintenance(currentUser);
+  if (isMaintenanceBlocked) {
+    return (
+      <>
+        <MaintenanceScreen message={maintenance.message} onOpenAdmin={() => setIsAdminOpen(true)} />
+        {isAdminOpen && (
+          <AdminPanelModal
+            onClose={() => setIsAdminOpen(false)}
+            onMemberUpdated={handleRefreshMemberStatus}
+          currentAdmin={currentUser}
+          />
+        )}
+      </>
+    );
+  }
+
+  const authModal = isAuthModalOpen ? (
+    <AuthModal
+      isOpen={isAuthModalOpen}
+      allowClose={true}
+      initialMode={authModalInitialMode}
+      onClose={() => setIsAuthModalOpen(false)}
+      onAuthSuccess={handleAuthSuccess}
+      onStartDemo={() => {
+        setIsGuestDemoActive(true);
+        setIsAuthModalOpen(false);
+      }}
+    />
+  ) : null;
+
+  const isWelcomeVisible = isWelcomeOpen && !currentUser && !isGuestDemoActive;
+  if (isWelcomeVisible) {
+    return (
+      <WelcomeScreen
+        onLogin={() => {
+          setAuthModalInitialMode('login');
+          setIsAuthModalOpen(true);
+        }}
+        onRegister={() => {
+          setAuthModalInitialMode('register');
+          setIsAuthModalOpen(true);
+        }}
+        onGuestDemo={async () => {
+          let status = getDeviceDemoStatus();
+          if (status.isExpired) {
+            setAuthModalInitialMode('login');
+            setIsAuthModalOpen(true);
+            return;
+          }
+          if (!status.isStarted) {
+            await startDeviceDemoSession(getStoredReferralCode() || '', false);
+            status = getDeviceDemoStatus();
+          }
+          setDemoStatus(status);
+          setIsGuestDemoActive(true);
+          setIsWelcomeOpen(false);
+        }}
+      >
+        {authModal}
+      </WelcomeScreen>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -948,12 +1052,12 @@ export default function App() {
         {activeTab === 'mindspace' && (
           <MindSpaceStudio
             onSaveResultAsScan={(scan) => {
-              saveScanResult(scan);
-              setScanHistory(getScanHistory());
+              saveScanResult(scan, scanOwner);
+              setScanHistory(getUserScanHistory(currentUser?.uid));
             }}
             onOpenReportModal={(scan) => {
-              saveScanResult(scan);
-              setScanHistory(getScanHistory());
+              saveScanResult(scan, scanOwner);
+              setScanHistory(getUserScanHistory(currentUser?.uid));
               setCurrentReport(scan);
             }}
             onOpenFrequencySelector={() => handleNavigate('islamic')}
@@ -1092,19 +1196,7 @@ export default function App() {
       )}
 
       {/* Modal 3: Authentication (Login / Register / Dealer Application / Instant 30-Min Demo) */}
-      {isAuthModalOpen && (
-        <AuthModal
-          isOpen={isAuthModalOpen}
-          allowClose={true}
-          initialMode={authModalInitialMode}
-          onClose={() => setIsAuthModalOpen(false)}
-          onAuthSuccess={handleAuthSuccess}
-          onStartDemo={() => {
-            setIsGuestDemoActive(true);
-            setIsAuthModalOpen(false);
-          }}
-        />
-      )}
+      {authModal}
 
       {/* Modal 3.5: Bayi ve İş Ortaklığı Paneli (Dealer & Reseller Portal) */}
       {isResellerDashboardOpen && (
@@ -1182,6 +1274,7 @@ export default function App() {
         <AdminPanelModal
           onClose={() => setIsAdminOpen(false)}
           onMemberUpdated={handleRefreshMemberStatus}
+          currentAdmin={currentUser}
         />
       )}
 

@@ -5,7 +5,6 @@ import { doc, setDoc, deleteDoc, collection, getDocs, limit, query, where, or, o
 const LEGACY_SCAN_HISTORY_KEY = 'aurabio_scan_history_v1';
 const USER_SCANS_PREFIX = 'aurabio_user_scans_';
 const DELETED_SCANS_PREFIX = 'aurabio_deleted_scans_';
-const LAST_PRE_SCAN_KEY = 'aurabio_last_pre_scan';
 const MAX_SCANS_LIMIT = 40;
 const CLOUD_SYNC_LIMIT = 100;
 
@@ -298,12 +297,11 @@ export function clearScanHistory(userUid?: string): void {
 }
 
 /**
- * Removes this device's cached scans for a member and the pending pre-scan.
+ * Removes this device's cached scans for a member.
  * Cloud copies are restored by syncUserScansFromFirestore on the next sign-in.
  */
 export function clearLocalScanCache(userUid?: string): void {
   if (isMemberUid(userUid)) localStorage.removeItem(userScansKey(userUid));
-  localStorage.removeItem(LAST_PRE_SCAN_KEY);
   window.dispatchEvent(new CustomEvent('aurabio_scans_updated'));
 }
 
@@ -318,28 +316,6 @@ export function getStorageUsageInfo(userUid?: string): { count: number; maxLimit
     };
   } catch {
     return { count: 0, maxLimit: MAX_SCANS_LIMIT, estimatedKb: 0 };
-  }
-}
-
-export function saveLastPreScan(scan: ScanResult | null): void {
-  try {
-    if (scan) {
-      const sanitized = sanitizeScanForLocalStorage(scan, false);
-      localStorage.setItem(LAST_PRE_SCAN_KEY, JSON.stringify(sanitized));
-    } else {
-      localStorage.removeItem(LAST_PRE_SCAN_KEY);
-    }
-  } catch {
-    // Ignore quota errors
-  }
-}
-
-export function getLastPreScan(): ScanResult | null {
-  try {
-    const raw = localStorage.getItem(LAST_PRE_SCAN_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
   }
 }
 

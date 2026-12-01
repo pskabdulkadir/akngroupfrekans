@@ -388,7 +388,7 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
               </div>
 
               <div>
-                <label className="text-[10px] text-slate-400 block mb-1">Net Tutar (KDV Hariç ₺):</label>
+                <label className="text-[10px] text-slate-400 block mb-1">Net Tutar (KDV Hariç $):</label>
                 <input
                   type="number"
                   value={editItemPrice}
@@ -653,16 +653,16 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
                           {item.quantity} {item.unit || 'Adet'}
                         </td>
                         <td className="py-3 px-3 text-right font-mono">
-                          {item.unitPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                          {item.unitPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                         </td>
                         <td className="py-3 px-3 text-center font-bold text-slate-700">
                           %{item.kdvRate || 20}
                         </td>
                         <td className="py-3 px-3 text-right font-mono text-slate-700">
-                          {item.kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                          {item.kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
-                          {item.totalAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                          {item.totalAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
                         </td>
                       </tr>
                     ))}
@@ -697,22 +697,22 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
               <div className="w-full sm:w-72 space-y-1 text-[11px] bg-slate-50 p-4 rounded-xl border border-slate-200">
                 <div className="flex justify-between text-slate-600">
                   <span>Mal / Hizmet Toplamı:</span>
-                  <span className="font-mono font-semibold">{invoice.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                  <span className="font-mono font-semibold">{invoice.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
                 </div>
                 <div className="flex justify-between text-slate-600">
                   <span>Hesaplanan KDV (%20):</span>
-                  <span className="font-mono font-semibold">{invoice.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                  <span className="font-mono font-semibold">{invoice.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
                 </div>
                 <div className="border-t border-slate-300 pt-1.5 flex justify-between text-slate-900 font-bold text-sm">
                   <span>ÖDENECEK TOPLAM:</span>
-                  <span className="font-mono text-red-700">{invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                  <span className="font-mono text-red-700">{invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
                 </div>
               </div>
             </div>
 
             {/* In Words Total */}
             <div className="p-2.5 bg-slate-100 rounded-lg text-center text-[10px] font-bold text-slate-800 uppercase tracking-wide border border-slate-200">
-              # YALNIZ {invoice.grandTotalInWords || 'TÜRK LİRASIDIR'} #
+              # YALNIZ {numberToTurkishWords(invoice.grandTotal)} #
             </div>
 
             {/* Official Digital Stamp & E-Signature Footer */}
@@ -823,7 +823,7 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Toplam Tutar:</span>
-                  <span className="font-mono font-bold text-emerald-400">{invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                  <span className="font-mono font-bold text-emerald-400">{invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
                 </div>
               </div>
 

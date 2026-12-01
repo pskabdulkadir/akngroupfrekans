@@ -246,7 +246,7 @@ export const CampaignsManagerAdminTab: React.FC<CampaignsManagerAdminTabProps> =
                 type="text"
                 value={discountRate}
                 onChange={(e) => setDiscountRate(e.target.value)}
-                placeholder="Örn: %25 İlave Bonus veya 5.000 ₺ İndirim"
+                placeholder="Örn: %25 İlave Bonus veya 5.000 $ İndirim"
                 className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 text-xs focus:border-amber-500 outline-none"
               />
             </div>

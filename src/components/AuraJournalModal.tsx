@@ -166,10 +166,15 @@ const AuraJournalModalContent: React.FC<AuraJournalModalProps> = ({
       setStats(calculateUserJournalStats(list));
       setLatestEntry(list[0] || null);
     };
-    applyEntries(getLocalJournalHistory(currentUser?.uid));
-    syncJournalFromFirestore(currentUser?.uid).then(applyEntries);
+    const requestUid = currentUser?.uid;
+    let isCancelled = false;
+    applyEntries(getLocalJournalHistory(requestUid));
+    syncJournalFromFirestore(requestUid).then((list) => {
+      if (!isCancelled) applyEntries(list);
+    });
 
     return () => {
+      isCancelled = true;
       const recognition = recognitionRef.current;
       if (recognition) {
         recognition.onresult = null;

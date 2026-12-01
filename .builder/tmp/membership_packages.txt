@@ -1,0 +1,227 @@
+export const DEFAULT_MEMBERSHIP_PACKAGES: MembershipPackage[] = [
+  {
+    id: 'pkg-101',
+    name: 'Mini Başlangıç & Deneme Paketi',
+    durationText: '101 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 101,
+    days: null,
+    price: 101,
+    priceText: '101 $',
+    badge: 'MİNİ DENEME',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Bireysel frekans analizi ve temel seans uygulamalarına giriş için tasarlanmış başlangıç kredi havuzu paketi.',
+    features: [
+      '101 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-201',
+    name: 'Bronz Başlangıç & Seans Paketi',
+    durationText: '201 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 201,
+    days: null,
+    price: 201,
+    priceText: '201 $',
+    badge: 'BAŞLANGIÇ & BİREYSEL',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Bireysel hücreler için 201 seanslık kredi havuzu ve danışan takip paneli.',
+    features: [
+      '201 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-302',
+    name: 'Gümüş Standart Terapist Paketi',
+    durationText: '302 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 302,
+    days: null,
+    price: 302,
+    priceText: '302 $',
+    badge: 'STANDART TERAPİST',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Aktif terapistler için 302 seans kredisi ve çoklu frekans rejimi.',
+    features: [
+      '302 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-402',
+    name: 'Gümüş Plus Terapist Paketi',
+    durationText: '402 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 402,
+    days: null,
+    price: 402,
+    priceText: '402 $',
+    badge: 'TERAPİST & PRATİSYEN',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Yoğun terapiye sahip terapi ve pratisyenler için 402 seanslık kredi paketi.',
+    features: [
+      '402 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-503',
+    name: 'Altın Danışman Paketi',
+    durationText: '503 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 503,
+    days: null,
+    price: 503,
+    priceText: '503 $',
+    badge: 'DANIŞMAN & KOÇ',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Profesyonel yaşam koçları ve bütünsel sağlık danışmanları için 503 seanslık paket.',
+    features: [
+      '503 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-603',
+    name: 'Altın Pro Danışman Paketi',
+    durationText: '603 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 603,
+    days: null,
+    price: 603,
+    priceText: '603 $',
+    popular: true,
+    badge: 'EN POPÜLER & F/P',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'En yüksek fiyat/performansa sahip profesyonel danışman paketi; 603 seans kredisi ve klinik analitik araçları içerir.',
+    features: [
+      '603 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-1005',
+    name: 'Platin Klinik & Uzman Paketi',
+    durationText: '1.005 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1005,
+    days: null,
+    price: 1005,
+    priceText: '1.005 $',
+    badge: 'UZMAN KLİNİK',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Uzman klinikler ve çoklu terapi merkezleri için 1.005 seans kredili kurumsal başlangıç programı.',
+    features: [
+      '1.005 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-1206',
+    name: 'Safir Kurumsal Merkez Paketi',
+    durationText: '1.206 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1206,
+    days: null,
+    price: 1206,
+    priceText: '1.206 $',
+    badge: 'SAFİR KURUMSAL',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Kurumsal sağlıklı yaşam merkezleri için 1.206 seans kredisi.',
+    features: [
+      '1.206 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-1407',
+    name: 'Zümrüt Master Klinik Paketi',
+    durationText: '1.407 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1407,
+    days: null,
+    price: 1407,
+    priceText: '1.407 $',
+    badge: 'ZÜMRÜT MASTER',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Yüksek kapasiteli master klinikler için 1.407 seans kredisi ve gelişmiş spektral veri analizi.',
+    features: [
+      '1.407 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-1608',
+    name: 'Yakut Elit Sağlık Paketi',
+    durationText: '1.608 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1608,
+    days: null,
+    price: 1608,
+    priceText: '1.608 $',
+    badge: 'YAKUT ELİT',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Elit sağlık ve bütünsel terapi merkezleri için 1.608 seanslık kredi paketi.',
+    features: [
+      '1.608 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-1809',
+    name: 'Titanyum Entegre Tıp Paketi',
+    durationText: '1.809 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 1809,
+    days: null,
+    price: 1809,
+    priceText: '1.809 $',
+    badge: 'TİTANYUM ENTEGRE',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Tamamlayıcı ve entegre tıp merkezleri için 1.809 seans kredisi ve API/Webhook entegrasyon desteği.',
+    features: [
+      '1.809 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-2010',
+    name: 'Elmas Bölge Distribütör Paketi',
+    durationText: '2.010 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 2010,
+    days: null,
+    price: 2010,
+    priceText: '2.010 $',
+    badge: 'BÖLGE DİSTRİBÜTÖRÜ',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'İl ve bölge distribütörleri için 2.010 seans kredisi, alt bayi kredi transferi ve bölge temsil yetkisi.',
+    features: [
+      '2.010 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-4021',
+    name: 'Master Franchise & Çoklu Şube Paketi',
+    durationText: '4.021 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 4021,
+    days: null,
+    price: 4021,
+    priceText: '4.021 $',
+    badge: 'ANA FRANCHISE',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Birden fazla mağazaya sahip zincir merkezleri ve Master Franchise yatırımcıları için 4.021 seans kredisi.',
+    features: [
+      '4.021 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  },
+  {
+    id: 'pkg-6031',
+    name: 'Enterprise Mega Ağ & Holding Paketi',
+    durationText: '6.031 Seans Kredisi (Süre Sınırı Yok)',
+    scanCredits: 6031,
+    days: null,
+    price: 6031,
+    priceText: '6.031 $',
+    badge: 'ENTERPRISE MEGA AĞ',
+    unitCostText: '1,00 $ / Seans',
+    targetAudience: 'Ulusal ve uluslararası sağlık grupları, holdingler ve mega ağ birimleri için 6.031 seans kredili kurumsal paket.',
+    features: [
+      '6.031 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+    ]
+  }
+];

@@ -34,7 +34,8 @@ import {
   Search, 
   ArrowLeft,
   Trash2,
-  Rotate3d
+  Rotate3d,
+  ChevronDown
 } from 'lucide-react';
 import { ScanResult, ChakraEnergy, LetaifEnergy } from '../types';
 import { ESMA_LIST } from '../data/esmaData';
@@ -92,12 +93,26 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   const [isExportingPDF, setIsExportingPDF] = useState<boolean>(false);
   const [pdfSuccess, setPdfSuccess] = useState<boolean>(false);
   const [isMenuPickerOpen, setIsMenuPickerOpen] = useState<boolean>(false);
+  const [isReportMenuOpen, setIsReportMenuOpen] = useState<boolean>(false);
   const [esmaSearchQuery, setEsmaSearchQuery] = useState<string>('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   const activeMember = getActiveMemberSession();
   const patientName = activeMember?.fullName || 'Misafir Danışan';
+  const reportTabs: { id: ReportTab; label: string }[] = [
+    { id: 'ilimKapi', label: '1. İlim Kapı' },
+    { id: 'overview', label: '2. Genel Bakış' },
+    { id: 'colorAnalysis', label: '3. Detaylı Renk Analizi' },
+    { id: 'emotions', label: '4. Duygu Analizi' },
+    { id: 'auraLayers', label: '5. 4 Aurik Katman' },
+    { id: 'chakras', label: '6. 7 Çakra Rehberi' },
+    { id: 'letaif', label: '7. Letaif Nurları' },
+    { id: 'recommendations', label: '8. 99 Esma & Frekans Yükle' },
+    { id: 'allInnovations', label: '9. Yaşam Koçu Matrisi' },
+    { id: 'simulation3d', label: '10. 3D Canlı Aura & Letaif (Öncesi/Sonrası)' },
+  ];
+  const activeReportTabLabel = reportTabs.find((tab) => tab.id === activeTab)?.label;
 
   const isHuman = scanResult.targetType === 'human' || !scanResult.targetType;
   const emo = scanResult.emotionalState;
@@ -313,113 +328,37 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           </div>
         </div>
 
-        {/* Main Navigation Tabs */}
-        <div className="px-6 py-2 bg-slate-950/40 border-b border-slate-800 flex items-center gap-2 overflow-x-auto scrollbar-none">
-          <button
-            onClick={() => setActiveTab('ilimKapi')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'ilimKapi'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm shadow-amber-500/20'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-            <span>1. İlim Kapı</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('overview')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-              activeTab === 'overview'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            2. Genel Bakış
-          </button>
-          <button
-            onClick={() => setActiveTab('colorAnalysis')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'colorAnalysis'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm shadow-cyan-500/20'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Palette className="w-3.5 h-3.5 text-cyan-400" />
-            <span>3. Detaylı Renk Analizi</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('emotions')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'emotions'
-                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Brain className="w-3.5 h-3.5 text-rose-400" />
-            <span>4. Duygu Analizi</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('auraLayers')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-              activeTab === 'auraLayers'
-                ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            5. 4 Aurik Katman
-          </button>
-          <button
-            onClick={() => setActiveTab('chakras')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-              activeTab === 'chakras'
-                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            6. 7 Çakra Rehberi
-          </button>
-          <button
-            onClick={() => setActiveTab('letaif')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-              activeTab === 'letaif'
-                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            7. Letaif Nurları
-          </button>
-          <button
-            onClick={() => setActiveTab('recommendations')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-              activeTab === 'recommendations'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            8. 99 Esma & Frekans Yükle
-          </button>
-          <button
-            onClick={() => setActiveTab('allInnovations')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'allInnovations'
-                ? 'bg-purple-500/20 text-purple-200 border border-purple-500/40 shadow-sm shadow-purple-500/20'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-            <span>9. Yaşam Koçu Matrisi</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('simulation3d')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'simulation3d'
-                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border border-indigo-400 shadow-md shadow-indigo-600/30'
-                : 'text-indigo-300 hover:text-white bg-indigo-950/40 border border-indigo-800/50'
-            }`}
-          >
-            <Rotate3d className="w-3.5 h-3.5 text-cyan-300 animate-pulse" />
-            <span>10. 3D Canlı Aura & Letaif (Öncesi/Sonrası)</span>
-          </button>
+        <div className="px-4 sm:px-6 py-2.5 bg-slate-950/40 border-b border-slate-800">
+          <div className="relative w-full sm:w-fit">
+            <button
+              type="button"
+              aria-expanded={isReportMenuOpen}
+              onClick={() => setIsReportMenuOpen((open) => !open)}
+              className="w-full sm:min-w-72 px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 text-xs font-bold flex items-center justify-between gap-3 hover:border-emerald-500/50 transition-colors"
+            >
+              <span>{activeReportTabLabel}</span>
+              <ChevronDown className={`w-4 h-4 text-emerald-400 transition-transform ${isReportMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {isReportMenuOpen && (
+              <div className="absolute z-20 top-full left-0 mt-2 w-full sm:min-w-80 max-h-72 overflow-y-auto rounded-xl bg-slate-950 border border-slate-700 shadow-2xl p-1.5">
+                {reportTabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      setIsReportMenuOpen(false);
+                    }}
+                    className={`w-full px-3 py-2.5 rounded-lg text-left text-xs font-semibold transition-colors ${
+                      activeTab === tab.id ? 'bg-emerald-500/15 text-emerald-300' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Modal Body */}
