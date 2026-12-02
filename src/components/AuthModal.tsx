@@ -391,8 +391,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/90 backdrop-blur-xl animate-fade-in overflow-y-auto">
-      <div className="relative w-full max-w-lg bg-slate-900 border border-emerald-500/40 rounded-3xl p-5 sm:p-7 shadow-2xl shadow-emerald-950/70 space-y-5 max-h-[94vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/90 backdrop-blur-xl animate-fade-in overflow-y-auto overflow-x-hidden">
+      <div className="relative w-full max-w-2xl bg-slate-900 border border-emerald-500/40 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-2xl shadow-emerald-950/70 space-y-5 max-h-[92dvh] overflow-y-auto overflow-x-hidden">
         
         {allowClose && onClose && (
           <button
@@ -476,11 +476,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         )}
 
         {/* Tabs */}
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-950 border border-slate-800 text-xs font-bold">
+        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-950 border border-slate-800 text-[11px] sm:text-xs font-bold gap-1">
           <button
             type="button"
             onClick={() => { setTab('login'); setErrorMsg(null); setSuccessMsg(null); }}
-            className={`py-2 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            className={`py-2 px-1.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer text-center ${
               tab === 'login' 
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm' 
                 : 'text-slate-400 hover:text-slate-200'
@@ -492,7 +492,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           <button
             type="button"
-            onClick={() => { setTab('register'); setErrorMsg(null); setSuccessMsg(null); }}
+            onClick={() => { setTab('register'); setIsDealerRequested(true); setErrorMsg(null); setSuccessMsg(null); }}
             className={`py-2 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
               tab === 'register' 
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm' 
@@ -633,7 +633,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
                   <label className="text-[10px] font-semibold text-slate-300">
                     Vergi Kimlik No / TC:
@@ -789,7 +789,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               {isUrlReferralDetected && validatedReseller ? (
-                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/90 via-slate-950 to-amber-950/70 border border-amber-500/60 flex items-center justify-between gap-3 text-xs shadow-lg ring-1 ring-amber-500/30">
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/90 via-slate-950 to-amber-950/70 border border-amber-500/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-lg ring-1 ring-amber-500/30">
                   <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
                       <Building2 className="w-5 h-5" />
@@ -860,11 +860,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       ) : null}
                     </div>
                   )}
+                  {validatedReseller && selectedResellerId !== 'DIRECT_CENTRAL' && (
+                    <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 flex items-start gap-2 text-[11px] text-emerald-200">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-emerald-300">Seçilen Üst Bayi: {validatedReseller.resellerName}</span>
+                        <span className="block text-[10px] text-emerald-200/80">
+                          Bu bayi seçilerek kayıt yapıldığında, bayiniz onaylandığında seçilen üst bayiye <strong>%40 Bayi Ekleme Komisyonu</strong> otomatik olarak tanımlanır.
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
               <p className="text-[10px] text-slate-400">
-                Seçilen bayi, bu bayi kaydından sonra %40 kazanç oranıyla bayi ve yönetici panellerinde gösterilir.
+                AuraBio Frekans sistemi kurumsal lisanslama ve yetkili bayi ağı üzerinden sağlanmaktadır. Davet linki veya listeden bir bayi seçerek kayıt olduğunuzda seçilen bayinin ağına bağlanırsınız (%40 Bayi Ağı Kazancı).
               </p>
             </div>
 
@@ -879,47 +890,62 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <span className="text-[10px] text-amber-400 font-semibold">(Bayi Seans Kredisi)</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {dealerPackages.map((pkg) => {
                   const isSelected = selectedPackageId === pkg.id;
                   return (
                     <div
                       key={pkg.id}
-                      className={`p-3 rounded-2xl border transition-all flex flex-col justify-between relative ${
+                      className={`p-3.5 rounded-2xl border transition-all flex flex-col justify-between relative ${
                         isSelected
                           ? 'bg-gradient-to-b from-amber-950/80 via-slate-900 to-amber-950/50 border-amber-400 text-slate-100 shadow-md ring-1 ring-amber-400/60'
                           : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700 hover:bg-slate-900/60'
                       }`}
                     >
-                      {pkg.badge && (
-                        <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                        {pkg.badge && (
                           <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full border ${
                             isSelected 
                               ? 'bg-amber-500/30 text-amber-200 border-amber-500/50' 
-                              : 'bg-slate-800 text-slate-400 border-slate-700'
+                              : 'bg-slate-800 text-slate-300 border-slate-700'
                           }`}>
                             {pkg.badge}
                           </span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
-                        </div>
-                      )}
-
-                      <div className="cursor-pointer" onClick={() => setSelectedPackageId(pkg.id)}>
-                        <div className="font-bold text-xs text-slate-100 leading-tight">
-                          {pkg.name}
-                        </div>
-                        <div className="text-[10px] text-emerald-400 font-bold mt-1 flex items-center gap-1">
-                          <span>{pkg.scanCredits} Seans Kredisi</span>
-                        </div>
+                        )}
+                        {pkg.popular && (
+                          <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
+                            ★ EN ÇOK TERCİH EDİLEN
+                          </span>
+                        )}
+                        {isSelected && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0 ml-auto" />}
                       </div>
 
-                      <div className="pt-2 mt-2 border-t border-slate-800/80">
-                        <div className="flex items-baseline justify-between mb-2">
-                          <div className="text-sm font-black text-amber-300 font-mono">
-                            {pkg.priceText}
+                      <div className="cursor-pointer space-y-1" onClick={() => setSelectedPackageId(pkg.id)}>
+                        <div className="text-base font-black text-emerald-400 font-mono">
+                          {pkg.scanCredits.toLocaleString('tr-TR')} Seans Kredisi
+                        </div>
+                        <div className="text-[11px] text-amber-300 font-bold">
+                          {pkg.unitCostText || '1,00 $ / Seans'}
+                        </div>
+                        <div className="font-bold text-xs text-slate-100 leading-tight pt-0.5">
+                          {pkg.name}
+                        </div>
+                        {pkg.targetAudience && (
+                          <p className="text-[10px] text-slate-400 leading-snug line-clamp-2">
+                            {pkg.targetAudience}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="pt-2.5 mt-2.5 border-t border-slate-800/80 space-y-2">
+                        <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+                          <div className="p-1.5 rounded-lg bg-slate-900/90 border border-slate-800">
+                            <span className="text-slate-400 block text-[9px]">Paket Satış Tutarı</span>
+                            <span className="text-xs font-black text-amber-300 font-mono">{pkg.priceText}</span>
                           </div>
-                          <div className="text-[9px] text-slate-400 font-medium">
-                            {pkg.unitCostText?.split(' ')[0] || ''} $/seans
+                          <div className="p-1.5 rounded-lg bg-slate-900/90 border border-slate-800">
+                            <span className="text-slate-400 block text-[9px]">Birim Seans</span>
+                            <span className="text-xs font-bold text-slate-200 font-mono">{pkg.unitCostText || '1,00 $ / Seans'}</span>
                           </div>
                         </div>
 
@@ -930,16 +956,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                               e.stopPropagation();
                               setInspectingPackage(pkg);
                             }}
-                            className="flex-1 py-1 px-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 hover:text-amber-200 text-[10px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer"
+                            className="flex-1 py-1.5 px-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 hover:text-amber-200 text-[10px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer"
                           >
-                            <Info className="w-3 h-3 text-amber-400" />
+                            <Info className="w-3 h-3 text-amber-400 shrink-0" />
                             <span>İncele</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => setSelectedPackageId(pkg.id)}
-                            className={`py-1 px-2.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                            className={`flex-1 py-1.5 px-2.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                               isSelected
                                 ? 'bg-amber-500 text-slate-950 font-black'
                                 : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'

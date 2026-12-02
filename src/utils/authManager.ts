@@ -5,13 +5,11 @@ import {
   updateDoc, 
   collection, 
   getDocs, 
-  query,
-  where,
-  limit,
+  query, 
+  where, 
   deleteDoc, 
-  onSnapshot,
-  Unsubscribe,
-  QuerySnapshot
+  onSnapshot, 
+  Unsubscribe 
 } from 'firebase/firestore';
 import { db, ensureFirebaseAuthUser } from '../lib/firebase';
 
@@ -47,6 +45,7 @@ export interface MembershipPackage {
   badge?: string;
   targetAudience?: string;
   unitCostText?: string;
+  currency?: 'USD';
   features: string[];
 }
 
@@ -59,87 +58,97 @@ export const DEFAULT_MEMBERSHIP_PACKAGES: MembershipPackage[] = [
   {
     id: 'pkg-101',
     name: 'Mini Başlangıç & Deneme Paketi',
-    durationText: '101 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '101 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 101,
     days: null,
     price: 101,
     priceText: '101 $',
     badge: 'MİNİ DENEME',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Bireysel frekans analizi ve temel seans uygulamalarına giriş için tasarlanmış başlangıç kredi havuzu paketi.',
     features: [
-      '101 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '101 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Temel Aura & Frekans Analiz Modülleri'
     ]
   },
   {
     id: 'pkg-201',
     name: 'Bronz Başlangıç & Seans Paketi',
-    durationText: '201 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '201 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 201,
     days: null,
     price: 201,
     priceText: '201 $',
     badge: 'BAŞLANGIÇ & BİREYSEL',
     unitCostText: '1,00 $ / Seans',
-    targetAudience: 'Bireysel hücreler için 201 seanslık kredi havuzu ve danışan takip paneli.',
+    currency: 'USD',
+    targetAudience: 'Bireysel kullanım için 201 seanslık kredi havuzu ve danışan takip paneli.',
     features: [
-      '201 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '201 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Tam Yetkili Bayi & Danışan Takip Paneli'
     ]
   },
   {
     id: 'pkg-302',
     name: 'Gümüş Standart Terapist Paketi',
-    durationText: '302 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '302 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 302,
     days: null,
     price: 302,
     priceText: '302 $',
     badge: 'STANDART TERAPİST',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Aktif terapistler için 302 seans kredisi ve çoklu frekans rejimi.',
     features: [
-      '302 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '302 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Çoklu Frekans Rejimi & Çakra Raporlama'
     ]
   },
   {
     id: 'pkg-402',
     name: 'Gümüş Plus Terapist Paketi',
-    durationText: '402 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '402 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 402,
     days: null,
     price: 402,
     priceText: '402 $',
     badge: 'TERAPİST & PRATİSYEN',
     unitCostText: '1,00 $ / Seans',
-    targetAudience: 'Yoğun terapiye sahip terapi ve pratisyenler için 402 seanslık kredi paketi.',
+    currency: 'USD',
+    targetAudience: 'Yoğun terapiye sahip terapist ve pratisyenler için 402 seanslık kredi paketi.',
     features: [
-      '402 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '402 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Detaylı Organ, Çakra & Letaif Analiz Raporları'
     ]
   },
   {
     id: 'pkg-503',
     name: 'Altın Danışman Paketi',
-    durationText: '503 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '503 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 503,
     days: null,
     price: 503,
     priceText: '503 $',
     badge: 'DANIŞMAN & KOÇ',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Profesyonel yaşam koçları ve bütünsel sağlık danışmanları için 503 seanslık paket.',
     features: [
-      '503 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '503 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Gelişmiş PDF Raporlama & Özel Protokoller'
     ]
   },
   {
     id: 'pkg-603',
     name: 'Altın Pro Danışman Paketi',
-    durationText: '603 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '603 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 603,
     days: null,
     price: 603,
@@ -147,145 +156,177 @@ export const DEFAULT_MEMBERSHIP_PACKAGES: MembershipPackage[] = [
     popular: true,
     badge: 'EN POPÜLER & F/P',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'En yüksek fiyat/performansa sahip profesyonel danışman paketi; 603 seans kredisi ve klinik analitik araçları içerir.',
     features: [
-      '603 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '603 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Klinik Analitik Araçları & VIP Destek'
     ]
   },
   {
     id: 'pkg-1005',
     name: 'Platin Klinik & Uzman Paketi',
-    durationText: '1.005 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '1.005 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 1005,
     days: null,
     price: 1005,
     priceText: '1.005 $',
     badge: 'UZMAN KLİNİK',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Uzman klinikler ve çoklu terapi merkezleri için 1.005 seans kredili kurumsal başlangıç programı.',
     features: [
-      '1.005 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '1.005 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Çoklu Terapi Merkezi & Alt Bayi Yönetimi'
     ]
   },
   {
     id: 'pkg-1206',
     name: 'Safir Kurumsal Merkez Paketi',
-    durationText: '1.206 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '1.206 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 1206,
     days: null,
     price: 1206,
     priceText: '1.206 $',
     badge: 'SAFİR KURUMSAL',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Kurumsal sağlıklı yaşam merkezleri için 1.206 seans kredisi.',
     features: [
-      '1.206 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '1.206 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Kurumsal Grup Aura Senkronizasyonu'
     ]
   },
   {
     id: 'pkg-1407',
     name: 'Zümrüt Master Klinik Paketi',
-    durationText: '1.407 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '1.407 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 1407,
     days: null,
     price: 1407,
     priceText: '1.407 $',
     badge: 'ZÜMRÜT MASTER',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Yüksek kapasiteli master klinikler için 1.407 seans kredisi ve gelişmiş spektral veri analizi.',
     features: [
-      '1.407 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '1.407 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Gelişmiş Spektral Veri Analizi & Arşiv'
     ]
   },
   {
     id: 'pkg-1608',
     name: 'Yakut Elit Sağlık Paketi',
-    durationText: '1.608 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '1.608 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 1608,
     days: null,
     price: 1608,
     priceText: '1.608 $',
     badge: 'YAKUT ELİT',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Elit sağlık ve bütünsel terapi merkezleri için 1.608 seanslık kredi paketi.',
     features: [
-      '1.608 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '1.608 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      '3D Biyo-Aura Simülatörü & Alt Terapist Yetkisi'
     ]
   },
   {
     id: 'pkg-1809',
     name: 'Titanyum Entegre Tıp Paketi',
-    durationText: '1.809 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '1.809 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 1809,
     days: null,
     price: 1809,
     priceText: '1.809 $',
     badge: 'TİTANYUM ENTEGRE',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Tamamlayıcı ve entegre tıp merkezleri için 1.809 seans kredisi ve API/Webhook entegrasyon desteği.',
     features: [
-      '1.809 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '1.809 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'API / Webhook Entegrasyon Desteği & 7/24 VIP Hat'
     ]
   },
   {
     id: 'pkg-2010',
     name: 'Elmas Bölge Distribütör Paketi',
-    durationText: '2.010 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '2.010 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 2010,
     days: null,
     price: 2010,
     priceText: '2.010 $',
     badge: 'BÖLGE DİSTRİBÜTÖRÜ',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'İl ve bölge distribütörleri için 2.010 seans kredisi, alt bayi kredi transferi ve bölge temsil yetkisi.',
     features: [
-      '2.010 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '2.010 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Alt Bayi Kredi Transferi & Bölge Temsil Yetkisi'
     ]
   },
   {
     id: 'pkg-4021',
     name: 'Master Franchise & Çoklu Şube Paketi',
-    durationText: '4.021 Seans Kredisi (Süre Sınırı Yok)',
+    durationText: '4.021 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 4021,
     days: null,
     price: 4021,
     priceText: '4.021 $',
     badge: 'ANA FRANCHISE',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Birden fazla mağazaya sahip zincir merkezleri ve Master Franchise yatırımcıları için 4.021 seans kredisi.',
     features: [
-      '4.021 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '4.021 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Çoklu Şube, Master Franchise & Whitelabel Desteği'
     ]
   },
   {
     id: 'pkg-6031',
-    name: 'Enterprise Mega Ağ & Holding Paketi',
-    durationText: '6.031 Seans Kredisi (Süre Sınırı Yok)',
+    name: 'Kurumsal Mega Ağ & Holding Paketi',
+    durationText: '6.031 Seans Kredisi (1,00 $ / Seans)',
     scanCredits: 6031,
     days: null,
     price: 6031,
     priceText: '6.031 $',
     badge: 'ENTERPRISE MEGA AĞ',
     unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
     targetAudience: 'Ulusal ve uluslararası sağlık grupları, holdingler ve mega ağ birimleri için 6.031 seans kredili kurumsal paket.',
     features: [
-      '6.031 Adet Tam Biyo-Rezonans & Çakra Seans Kredisi',
-      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)'
+      '6.031 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Merkezi Mega Ağ Yönetimi & Özel VIP Sunucu'
     ]
   }
 ];
 
 export const MEMBERSHIP_PACKAGES: MembershipPackage[] = DEFAULT_MEMBERSHIP_PACKAGES;
 
-const STORAGE_CUSTOM_PACKAGES_KEY = 'aurabio_dynamic_packages_v4';
+const STORAGE_CUSTOM_PACKAGES_KEY = 'aurabio_dynamic_packages_v5';
+
+function sanitizeMembershipPackage(pkg: any): MembershipPackage {
+  const { directSponsorBonus: _ds, monolineBonus: _mb, ...rest } = pkg || {};
+  const cleanFeatures = Array.isArray(rest.features)
+    ? rest.features.filter((f: string) => {
+        const lower = (f || '').toLowerCase();
+        return !lower.includes('direkt sponsor') && !lower.includes('monoline') && !lower.includes('7 derinlik');
+      })
+    : [];
+  return {
+    ...rest,
+    features: cleanFeatures,
+  } as MembershipPackage;
+}
 
 /**
  * Get active dynamic membership packages (combining local storage & defaults)
@@ -296,8 +337,8 @@ export function getMembershipPackages(): MembershipPackage[] {
     const raw = localStorage.getItem(STORAGE_CUSTOM_PACKAGES_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length >= 13) {
-        return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0 && parsed.some((p: any) => p.currency === 'USD' || p.id === 'pkg-101' || (typeof p.priceText === 'string' && p.priceText.includes('$')))) {
+        return parsed.map(sanitizeMembershipPackage);
       }
     }
   } catch (e) {
@@ -331,8 +372,15 @@ export function subscribeToMembershipPackages(
         if (snap.exists()) {
           const data = snap.data();
           if (data && Array.isArray(data.packages) && data.packages.length > 0) {
-            localStorage.setItem(STORAGE_CUSTOM_PACKAGES_KEY, JSON.stringify(data.packages));
-            onUpdate(data.packages as MembershipPackage[]);
+            const isUsdFormat = data.packages.some((p: any) => p.currency === 'USD' || p.id === 'pkg-101' || (typeof p.priceText === 'string' && p.priceText.includes('$')));
+            if (isUsdFormat) {
+              const sanitized = data.packages.map(sanitizeMembershipPackage);
+              localStorage.setItem(STORAGE_CUSTOM_PACKAGES_KEY, JSON.stringify(sanitized));
+              onUpdate(sanitized);
+            } else {
+              localStorage.setItem(STORAGE_CUSTOM_PACKAGES_KEY, JSON.stringify(DEFAULT_MEMBERSHIP_PACKAGES));
+              onUpdate(DEFAULT_MEMBERSHIP_PACKAGES);
+            }
           }
         }
       },
@@ -464,8 +512,8 @@ export interface UserMember {
   dealerStatus?: DealerStatus; // 'none' | 'pending' | 'approved' | 'rejected'
   dealerDetails?: DealerDetails;
   creditsBalance?: number; // Available scan / session credits pool
-  dealerPackageId?: string; // e.g. 'bronze-dealer', 'silver-dealer', 'gold-dealer'
-  packageCreditsGranted?: boolean;
+  dealerPackageId?: string; // e.g. 'pkg-101', 'pkg-603', 'pkg-1005'
+  initialPackageCredited?: boolean; // Ensures initial registration package credits are only granted once
 }
 
 const STORAGE_SESSION_KEY = 'aurabio_active_session_v1';
@@ -580,6 +628,64 @@ export function verifyAdminCredentials(input1: string, input2?: string): boolean
   }
 
   return false;
+}
+
+/**
+ * Checks whether a given member object holds authorized administrator privileges.
+ */
+export function isUserAdmin(user: UserMember | null | undefined): boolean {
+  if (!user) return false;
+  const email = (user.email || '').trim().toLowerCase();
+  return (
+    user.role === 'admin' ||
+    user.uid === 'ADMIN-AKN-01' ||
+    ADMIN_EMAILS.includes(email)
+  );
+}
+
+/**
+ * Immediately activates and persists an authorized Admin session.
+ */
+export function activateAdminSession(email?: string): UserMember {
+  const cleanEmail = (email || ADMIN_EMAILS[0]).trim().toLowerCase();
+  const resolvedEmail = ADMIN_EMAILS.includes(cleanEmail) ? cleanEmail : ADMIN_EMAILS[0];
+  const adminCode = 'AURA-BAYI-AKN01';
+  const nowIso = new Date().toISOString();
+  const adminUser: UserMember = {
+    uid: 'ADMIN-AKN-01',
+    email: resolvedEmail,
+    fullName: 'Sistem Yöneticisi (AKN Global Admin)',
+    phone: ADMIN_PHONE,
+    isAllowed: true,
+    isApproved: true,
+    expiryDate: null,
+    createdAt: nowIso,
+    lastLoginAt: nowIso,
+    role: 'admin',
+    referralCode: adminCode,
+    isDealerRequested: true,
+    dealerStatus: 'approved',
+    creditsBalance: 9999,
+    dealerDetails: {
+      companyName: 'AKN Global Group Merkez Yönetim',
+      phone: ADMIN_PHONE,
+      whatsapp: ADMIN_PHONE,
+      businessField: 'Psikoloji & Biyo-Rezonans Merkezi',
+      taxNumber: 'MERKEZ-01',
+      taxOffice: 'Bursa / Nilüfer',
+      referralCode: adminCode,
+      commissionRate: 40,
+      creditsBalance: 9999,
+      appliedAt: nowIso,
+      approvedAt: nowIso,
+    },
+  };
+  saveToLocalMembersDirectory(adminUser);
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(adminUser));
+    window.dispatchEvent(new CustomEvent('aurabio_session_updated', { detail: adminUser }));
+  }
+  return adminUser;
 }
 
 /**
@@ -706,12 +812,14 @@ export function getWhatsAppCartOrderUrl(user: UserMember, cartItems: CartItem[])
   let totalPrice = 0;
   const itemsTextList: string[] = [];
 
+  const allAvailablePackages = getMembershipPackages();
+
   activeItems.forEach(item => {
-    const pkg = MEMBERSHIP_PACKAGES.find(p => p.id === item.packageId);
+    const pkg = allAvailablePackages.find(p => p.id === item.packageId);
     if (pkg && !('isDemo' in pkg && pkg.isDemo)) {
       const subtotal = pkg.price * item.quantity;
       totalPrice += subtotal;
-      itemsTextList.push(`• ${item.quantity} Adet x ${pkg.name} (${pkg.durationText}) = ${subtotal.toLocaleString('tr-TR')} $`);
+      itemsTextList.push(`• ${item.quantity} Adet x ${pkg.name} (${pkg.durationText}) = $${subtotal.toLocaleString('tr-TR')}`);
     }
   });
 
@@ -720,7 +828,7 @@ export function getWhatsAppCartOrderUrl(user: UserMember, cartItems: CartItem[])
     : '• 1 Adet Standart Paket';
 
   const message = encodeURIComponent(
-    `Merhaba AuraBio Destek Ekibi,\n\nAuraBio Frekans sistemi için sepetimdeki paketlerin ödemesini gerçekleştirdim.\n\n🛒 Sepet / Paket Detayları:\n${cartSummary}\n\n💰 Toplam Tutar: ${totalPrice.toLocaleString('tr-TR')} $\n👤 Ad Soyad: ${user.fullName}\n📧 E-Posta: ${user.email}\n📱 Telefon: ${user.phone}\n🆔 Üye No: ${user.uid}\n\n💳 Ödeme Bilgileri:\nBanka: ${BANK_INFO.bankName}\nAlıcı: ${BANK_INFO.accountHolder}\nIBAN: ${BANK_INFO.iban}\n\nÖdeme dekontumu bu mesaja ek olarak iletiyorum. Lütfen ${user.isDealerRequested ? 'bayilik ve seans kredi havuzumu' : 'üyeliğimi'} onaylayınız.`
+    `Merhaba AuraBio Destek Ekibi,\n\nAuraBio Frekans sistemi için sepetimdeki paketlerin ödemesini gerçekleştirdim.\n\n🛒 Sepet / Paket Detayları:\n${cartSummary}\n\n💰 Toplam Tutar: $${totalPrice.toLocaleString('tr-TR')}\n👤 Ad Soyad: ${user.fullName}\n📧 E-Posta: ${user.email}\n📱 Telefon: ${user.phone}\n🆔 Üye No: ${user.uid}\n\n💳 Ödeme Bilgileri:\nBanka: ${BANK_INFO.bankName}\nAlıcı: ${BANK_INFO.accountHolder}\nIBAN: ${BANK_INFO.iban}\n\nÖdeme dekontumu bu mesaja ek olarak iletiyorum. Lütfen ${user.isDealerRequested ? 'bayilik ve seans kredi havuzumu' : 'üyeliğimi'} onaylayınız.`
   );
   return `https://wa.me/${ADMIN_PHONE_CLEAN}?text=${message}`;
 }
@@ -774,7 +882,8 @@ export async function registerMember(
   selectedPackage: string = '3-months',
   resellerId?: string,
   referredByCode?: string,
-  dealerApplicationData?: DealerDetails
+  dealerApplicationData?: DealerDetails,
+  options?: { preserveSession?: boolean }
 ): Promise<{ success: boolean; message: string; user?: UserMember; whatsappDealerUrl?: string }> {
   try {
     const cleanEmail = email.trim().toLowerCase();
@@ -813,7 +922,7 @@ export async function registerMember(
           taxNumber: 'MERKEZ-01',
           taxOffice: 'Bursa / Nilüfer',
           referralCode: adminCode,
-          commissionRate: 30,
+          commissionRate: 40,
           creditsBalance: 9999,
           appliedAt: new Date().toISOString(),
           approvedAt: new Date().toISOString(),
@@ -830,18 +939,58 @@ export async function registerMember(
       return { success: false, message: 'Bu e-posta adresi ile zaten kayıtlı bir üye bulunmaktadır.' };
     }
 
+    // Check if email already exists in Firestore BEFORE creating local records
+    try {
+      const usersCol = collection(db, 'users');
+      const q = query(usersCol, where('email', '==', cleanEmail));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        return { success: false, message: 'Bu e-posta adresi ile zaten kayıtlı bir bayi bulunmaktadır.' };
+      }
+    } catch (checkErr) {
+      console.debug('Firestore duplicate check notice:', checkErr);
+    }
+
     // Check if demo was previously used by this phone or email
     const wasDemoUsed = await checkIfDemoAlreadyUsed(cleanPhone, cleanEmail, cleanFullName);
 
     const uid = generateUid();
-    const isDealer = true; // In the unified dealer architecture, all registrations are Dealer registrations
-
-    const { generateUniqueReferralCode, adminSaveReseller, setActiveResellerSession } = await import('./resellerManager');
+    const {
+      generateUniqueReferralCode,
+      adminSaveReseller,
+      getResellerById,
+      getResellerByCode,
+      getDealerPackages,
+      DEFAULT_DEALER_PACKAGES,
+      DEALER_REFERRAL_COMMISSION_RATE,
+      recordDealerReferralCommission,
+      recordNewUserReferral
+    } = await import('./resellerManager');
     const personalReferralCode = dealerApplicationData?.referralCode?.trim().toUpperCase() || generateUniqueReferralCode('AURA-BAYI');
 
-    // Determine initial session credits based on chosen dealer package
-    const matchedPkg = DEFAULT_MEMBERSHIP_PACKAGES.find(p => p.id === selectedPackage);
-    const initialCredits = matchedPkg?.scanCredits || 160;
+    // Resolve sponsor reseller cleanly from either resellerId or referredByCode
+    let effectiveResellerId = (resellerId || '').trim();
+    let effectiveReferredByCode = (referredByCode || '').trim().toUpperCase();
+    if (effectiveResellerId === 'DIRECT_CENTRAL' || effectiveReferredByCode === 'DIRECT_CENTRAL') {
+      effectiveResellerId = '';
+      effectiveReferredByCode = '';
+    }
+    if (!effectiveResellerId && effectiveReferredByCode) {
+      const sponsorByCode = await getResellerByCode(effectiveReferredByCode);
+      if (sponsorByCode && sponsorByCode.uid !== uid) {
+        effectiveResellerId = sponsorByCode.uid;
+        effectiveReferredByCode = sponsorByCode.referralCode || effectiveReferredByCode;
+      }
+    } else if (effectiveResellerId && !effectiveReferredByCode) {
+      const sponsorById = await getResellerById(effectiveResellerId);
+      if (sponsorById) {
+        effectiveReferredByCode = sponsorById.referralCode || '';
+      }
+    }
+
+    // Resolve chosen dealer package cleanly (credits stay 0 until admin approval)
+    const activePackages = [...getMembershipPackages(), ...getDealerPackages(), ...DEFAULT_MEMBERSHIP_PACKAGES, ...DEFAULT_DEALER_PACKAGES];
+    const chosenDealerPkg = activePackages.find(p => p.id === selectedPackage);
 
     const companyName = dealerApplicationData?.companyName?.trim() || cleanFullName + ' Frekans & Biyo-Rezonans';
 
@@ -855,8 +1004,9 @@ export async function registerMember(
       address: dealerApplicationData?.address?.trim() || '',
       notes: dealerApplicationData?.notes?.trim() || '',
       referralCode: personalReferralCode,
-      commissionRate: 20,
+      commissionRate: DEALER_REFERRAL_COMMISSION_RATE,
       creditsBalance: 0,
+      dealerPackageId: selectedPackage,
       appliedAt: new Date().toISOString(),
     };
 
@@ -870,29 +1020,33 @@ export async function registerMember(
       isApproved: false,
       expiryDate: null,
       selectedPackage,
+      dealerPackageId: selectedPackage,
       creditsBalance: 0,
       cart: [{ packageId: selectedPackage, quantity: 1 }],
+      initialPackageCredited: false,
       paymentStatus: 'PENDING',
       demoUsed: wasDemoUsed,
-      resellerId: resellerId || '',
-      referredByCode: referredByCode || '',
+      resellerId: effectiveResellerId,
+      referredByCode: effectiveReferredByCode,
       referralCode: personalReferralCode,
       createdAt: new Date().toISOString(),
       lastLoginAt: new Date().toISOString(),
-      role: 'dealer', // Unified B2B Dealer Role
+      role: 'dealer',
       isDealerRequested: true,
       dealerStatus: 'pending',
       dealerDetails: completeDealerDetails
     };
 
     // 1. Save to local persistent storage immediately
-        saveToLocalMembersDirectory(newUser);
-    localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(newUser));
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('aurabio_session_updated', { detail: newUser }));
+    saveToLocalMembersDirectory(newUser);
+    if (!options?.preserveSession) {
+      localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(newUser));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('aurabio_session_updated', { detail: newUser }));
+      }
     }
-    // 2. Automatically register into Reseller Directory so Bayi Paneli is immediately active
 
+    // 2. Register into Reseller Directory as pending with 0 credits
     try {
       const nowIso = new Date().toISOString();
       const resellerProfile = {
@@ -904,10 +1058,13 @@ export async function registerMember(
         resellerName: companyName,
         businessName: companyName,
         referralCode: personalReferralCode,
+        referredByCode: effectiveReferredByCode,
+        sponsorResellerId: effectiveResellerId,
         taxNumber: completeDealerDetails.taxNumber,
         taxOffice: completeDealerDetails.taxOffice,
-        commissionRate: 20,
+        commissionRate: DEALER_REFERRAL_COMMISSION_RATE,
         creditsBalance: 0,
+        dealerPackageId: selectedPackage,
         status: 'pending' as const,
         joinedAt: nowIso,
         totalEarnings: 0,
@@ -930,39 +1087,41 @@ export async function registerMember(
       console.debug('Auto-create reseller profile notice:', resellerSyncErr);
     }
 
-    // 3. Ensure Firebase Auth token is active and sync to Firestore
+    // 3. Ensure Firebase Auth token is active (only when registering self) and sync to Firestore
     try {
-      await ensureFirebaseAuthUser(cleanEmail, password);
-      
-      // Check Firestore uniqueness if online & permitted
-      try {
-        const usersCol = collection(db, 'users');
-        const q = query(usersCol, where('email', '==', cleanEmail));
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          return { success: false, message: 'Bu e-posta adresi ile zaten kayıtlı bir bayi bulunmaktadır.' };
-        }
-      } catch (checkErr) {
-        console.debug('Firestore duplicate check notice:', checkErr);
+      if (!options?.preserveSession) {
+        await ensureFirebaseAuthUser(cleanEmail, password);
       }
-
       const docRef = doc(db, 'users', uid);
       await setDoc(docRef, newUser);
     } catch (firestoreSyncErr) {
       console.warn('Firestore sync notice (member stored securely in local app registry):', firestoreSyncErr);
     }
 
-    // 4. Immediately attribute and increment referral statistics for the referring Reseller / Dealer
-    if (resellerId || referredByCode) {
+    // 4. Attribute referral & create pending %40 dealer-adds-dealer commission record
+    if (effectiveResellerId || effectiveReferredByCode) {
       try {
-        const { recordNewUserReferral } = await import('./resellerManager');
-        await recordNewUserReferral(resellerId, referredByCode, newUser);
+        await recordNewUserReferral(effectiveResellerId, effectiveReferredByCode, newUser);
+        if (chosenDealerPkg && Number(chosenDealerPkg.price) > 0) {
+          await recordDealerReferralCommission({
+            buyerUid: uid,
+            buyerName: companyName,
+            buyerEmail: cleanEmail,
+            buyerPackageId: selectedPackage,
+            packageName: chosenDealerPkg.name,
+            amount: Number(chosenDealerPkg.price),
+            orderId: `INIT-${uid}`,
+            sponsorResellerId: effectiveResellerId,
+            referredByCode: effectiveReferredByCode,
+            status: 'pending',
+            commissionType: 'dealer_referral',
+            notes: `Bayi Ekleme (%40 Bekleyen Komisyon) — ${companyName} (${chosenDealerPkg.name})`
+          });
+        }
       } catch (refRecordErr) {
         console.debug('Record referral attribution notice:', refRecordErr);
       }
     }
-
-    const chosenDealerPkg = DEFAULT_MEMBERSHIP_PACKAGES.find(p => p.id === selectedPackage);
 
     const whatsappDealerUrl = getWhatsAppDealerApplicationUrl({
       fullName: cleanFullName,
@@ -975,7 +1134,7 @@ export async function registerMember(
 
     return { 
       success: true, 
-      message: `${companyName} bayilik başvurunuz alındı. Hesabınız yönetici onayından sonra aktifleşecek ve kredileriniz tanımlanacaktır.`, 
+      message: `${companyName} bayilik başvurunuz alındı. Hesabınız yönetici onayından sonra aktifleşecek ve seçtiğiniz paket krediniz hesabınıza tek seferde tanımlanacaktır.`, 
       user: newUser,
       whatsappDealerUrl
     };
@@ -1052,12 +1211,12 @@ export async function applyForDealership(
 }
 
 /**
- * Admin: Approve dealer application and grant 'dealer' role
+ * Admin: Approve dealer application and grant 'dealer' role + exact purchased package credits ONCE
  */
 export async function adminApproveDealer(
   uid: string,
   referralCode?: string,
-  commissionRate: number = 20
+  commissionRate: number = 40
 ): Promise<{ success: boolean; message: string; user?: UserMember }> {
   try {
     const localList = getLocalMembersDirectory();
@@ -1069,25 +1228,80 @@ export async function adminApproveDealer(
       return { success: false, message: 'Kullanıcı hesabı bulunamadı.' };
     }
 
-    const { generateUniqueReferralCode } = await import('./resellerManager');
-    const code = referralCode || user.dealerDetails?.referralCode || generateUniqueReferralCode('AURA-BAYI');
+    const {
+      generateUniqueReferralCode,
+      adminSaveReseller,
+      getResellerById,
+      getDealerPackages,
+      DEFAULT_DEALER_PACKAGES,
+      getActiveResellerSession,
+      setActiveResellerSession,
+      recordCreditTransaction,
+      DEALER_REFERRAL_COMMISSION_RATE,
+      recordDealerReferralCommission
+    } = await import('./resellerManager');
 
-    const alreadyGranted = user.packageCreditsGranted === true || (Number(user.creditsBalance) || 0) > 0;
-    const chosenPkg = DEFAULT_MEMBERSHIP_PACKAGES.find(p => p.id === user!.selectedPackage);
-    const grantCredits = alreadyGranted ? 0 : (chosenPkg?.scanCredits || 0);
-    const finalCredits = (Number(user.creditsBalance) || 0) + grantCredits;
+    const effectiveCommissionRate = commissionRate > 0 ? commissionRate : DEALER_REFERRAL_COMMISSION_RATE;
+    const code = referralCode || user.dealerDetails?.referralCode || user.referralCode || generateUniqueReferralCode('AURA-BAYI');
+    const existingReseller = await getResellerById(uid);
+
+    // Resolve chosen package credits & price strictly ONCE (never double credit!)
+    const allPkgs = [...getMembershipPackages(), ...getDealerPackages(), ...DEFAULT_MEMBERSHIP_PACKAGES, ...DEFAULT_DEALER_PACKAGES];
+    let creditsToGrant = 0;
+    let initialOrderPrice = 0;
+    let initialOrderPackageName = 'Bayi Başlangıç Paketi';
+    let initialOrderPackageId = user.selectedPackage || user.dealerPackageId || user.dealerDetails?.dealerPackageId || '';
+
+    if (Array.isArray(user.cart) && user.cart.length > 0) {
+      user.cart.forEach(item => {
+        const pkg = allPkgs.find(p => p.id === item.packageId);
+        if (pkg && !('isDemo' in pkg && pkg.isDemo)) {
+          const qty = Math.max(1, Number(item.quantity) || 1);
+          initialOrderPrice += (Number(pkg.price) || 0) * qty;
+          initialOrderPackageName = pkg.name;
+          initialOrderPackageId = pkg.id;
+          if (user!.initialPackageCredited !== true) {
+            creditsToGrant += (Number(pkg.scanCredits) || 0) * qty;
+          }
+        }
+      });
+    }
+
+    if (initialOrderPrice <= 0) {
+      const pkgId = user.selectedPackage || user.dealerPackageId || user.dealerDetails?.dealerPackageId;
+      const matched = pkgId ? allPkgs.find(p => p.id === pkgId) : undefined;
+      if (matched && !('isDemo' in matched && matched.isDemo)) {
+        initialOrderPrice = Number(matched.price) || 0;
+        initialOrderPackageName = matched.name;
+        initialOrderPackageId = matched.id;
+        if (user.initialPackageCredited !== true && creditsToGrant <= 0) {
+          creditsToGrant = Number(matched.scanCredits) || 0;
+        }
+      }
+    }
+
+    const baseCredits = Math.max(
+      0,
+      Number.isFinite(user.creditsBalance)
+        ? Number(user.creditsBalance)
+        : (Number.isFinite(existingReseller?.creditsBalance) ? Number(existingReseller!.creditsBalance) : 0)
+    );
+    const newCredits = baseCredits + creditsToGrant;
+    const nowIso = new Date().toISOString();
 
     const updatedUser: UserMember = {
       ...user,
       role: 'dealer',
       dealerStatus: 'approved',
       isDealerRequested: true,
-      isAllowed: true, // Grant access
       isApproved: true,
+      isAllowed: true,
       paymentStatus: 'PAID',
-      creditsBalance: finalCredits,
-      packageCreditsGranted: true,
       referralCode: code,
+      creditsBalance: newCredits,
+      cart: [],
+      initialPackageCredited: true,
+      dealerPackageId: user.dealerPackageId || user.selectedPackage || existingReseller?.dealerPackageId,
       dealerDetails: {
         ...(user.dealerDetails || {
           companyName: user.fullName,
@@ -1100,9 +1314,10 @@ export async function adminApproveDealer(
           notes: ''
         }),
         referralCode: code,
-        commissionRate,
-        approvedAt: new Date().toISOString(),
-        creditsBalance: finalCredits
+        commissionRate: effectiveCommissionRate,
+        approvedAt: nowIso,
+        creditsBalance: newCredits,
+        dealerPackageId: user.dealerPackageId || user.selectedPackage || existingReseller?.dealerPackageId
       }
     };
 
@@ -1113,7 +1328,7 @@ export async function adminApproveDealer(
       window.dispatchEvent(new CustomEvent('aurabio_session_updated', { detail: updatedUser }));
     }
 
-    // Sync to Firestore
+    // Sync full approval state to Firestore users/{uid}
     try {
       const docRef = doc(db, 'users', uid);
       await setDoc(
@@ -1122,13 +1337,16 @@ export async function adminApproveDealer(
           role: 'dealer',
           dealerStatus: 'approved',
           isDealerRequested: true,
-          isAllowed: true,
           isApproved: true,
+          isAllowed: true,
           paymentStatus: 'PAID',
-          creditsBalance: finalCredits,
-          packageCreditsGranted: true,
+          referralCode: code,
+          creditsBalance: newCredits,
+          cart: [],
+          initialPackageCredited: true,
+          dealerPackageId: updatedUser.dealerPackageId || '',
           dealerDetails: updatedUser.dealerDetails,
-          updatedAt: new Date().toISOString()
+          updatedAt: nowIso
         },
         { merge: true }
       );
@@ -1136,40 +1354,93 @@ export async function adminApproveDealer(
       console.warn('Admin approve dealer Firestore notice:', fsErr);
     }
 
-    // Activate existing reseller profile (created at registration) or create one
+    // Directly upsert the canonical resellers/{uid} record so status & credits are synced instantaneously
+    let sponsorCommissionNotice = '';
     try {
-      const { getAllResellers, adminSaveReseller, registerNewReseller } = await import('./resellerManager');
-      const existingResellers = await getAllResellers();
-      const existing = existingResellers.find(r => r.uid === uid || (r.email && r.email.toLowerCase() === user!.email.toLowerCase()));
-      if (existing) {
-        await adminSaveReseller({
-          ...existing,
-          status: 'active',
-          referralCode: code,
-          commissionRate,
-          creditsBalance: finalCredits,
-          updatedAt: new Date().toISOString()
+      const sponsorCode = (updatedUser.referredByCode || existingReseller?.referredByCode || '').trim().toUpperCase();
+      const sponsorId = updatedUser.resellerId || existingReseller?.sponsorResellerId || '';
+      const syncedReseller = {
+        ...(existingReseller || {}),
+        uid,
+        resellerName: updatedUser.dealerDetails?.companyName || updatedUser.fullName,
+        fullName: updatedUser.fullName,
+        businessName: updatedUser.dealerDetails?.companyName || updatedUser.fullName,
+        email: updatedUser.email,
+        phone: updatedUser.dealerDetails?.whatsapp || updatedUser.phone || '',
+        referralCode: code,
+        referredByCode: sponsorCode,
+        sponsorResellerId: sponsorId,
+        commissionRate: effectiveCommissionRate,
+        creditsBalance: newCredits,
+        dealerPackageId: updatedUser.dealerPackageId || 'pkg-101',
+        bankInfo: existingReseller?.bankInfo || {
+          bankName: '',
+          accountHolder: updatedUser.dealerDetails?.companyName || updatedUser.fullName,
+          iban: ''
+        },
+        status: 'active' as const,
+        totalEarnings: existingReseller?.totalEarnings || 0,
+        paidEarnings: existingReseller?.paidEarnings || 0,
+        pendingEarnings: existingReseller?.pendingEarnings || 0,
+        totalSalesAmount: existingReseller?.totalSalesAmount || 0,
+        totalReferredUsers: existingReseller?.totalReferredUsers || 0,
+        createdAt: existingReseller?.createdAt || updatedUser.createdAt || nowIso,
+        updatedAt: nowIso,
+        notes: existingReseller?.notes || `AKN Bayilik Onaylandı. Faaliyet: ${updatedUser.dealerDetails?.businessField || 'Genel'}`
+      };
+
+      await adminSaveReseller(syncedReseller);
+
+      const activeRes = getActiveResellerSession();
+      if (activeRes && activeRes.uid === uid) {
+        setActiveResellerSession(syncedReseller);
+      }
+
+      if (creditsToGrant > 0) {
+        await recordCreditTransaction({
+          resellerId: uid,
+          resellerName: syncedReseller.resellerName,
+          type: 'initial',
+          amount: creditsToGrant,
+          previousBalance: baseCredits,
+          newBalance: newCredits,
+          description: `Bayi Onayı & İlk Paket Kredi Yüklemesi (+${creditsToGrant} Seans)`,
+          performedBy: 'Sistem Yöneticisi',
+          requestId: `INIT-${uid}`
         });
-      } else await registerNewReseller({
-        resellerName: user.dealerDetails?.companyName || user.fullName,
-        email: user.email,
-        phone: user.dealerDetails?.whatsapp || user.phone,
-        customReferralCode: code,
-        commissionRate,
-        notes: `AKN Bayilik Onaylandı. Faaliyet: ${user.dealerDetails?.businessField || 'Genel'}`,
-        bankInfo: {
-          bankName: 'Belirtilmedi',
-          accountHolder: user.dealerDetails?.companyName || user.fullName,
-          iban: 'TR',
+      }
+
+      // Trigger or promote %40 Sponsor Commission when a dealer added this dealer
+      if ((sponsorId || sponsorCode) && initialOrderPrice > 0) {
+        const commTx = await recordDealerReferralCommission({
+          buyerUid: uid,
+          buyerName: syncedReseller.resellerName,
+          buyerEmail: updatedUser.email,
+          buyerPackageId: initialOrderPackageId,
+          packageName: initialOrderPackageName,
+          amount: initialOrderPrice,
+          orderId: `INIT-${uid}`,
+          sponsorResellerId: sponsorId,
+          referredByCode: sponsorCode,
+          status: 'approved',
+          commissionType: 'dealer_referral',
+          notes: `Bayi Ekleme (%40) Komisyonu — ${syncedReseller.resellerName} bayilik onayı`
+        });
+        if (commTx) {
+          sponsorCommissionNotice = ` | Üst bayiye +$${commTx.commissionAmount.toLocaleString('tr-TR')} (%${commTx.commissionRate}) komisyon tanımlandı.`;
         }
-      });
+      }
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('aurabio_resellers_updated'));
+      }
     } catch (rErr) {
       console.warn('Reseller sync notice:', rErr);
     }
 
     return {
       success: true,
-      message: `${user.fullName} bayilik başvurusu onaylandı ve Bayi yetkisi verildi.`,
+      message: `${user.fullName} bayiliği onaylandı${creditsToGrant > 0 ? ` ve +${creditsToGrant} seans kredisi tanımlandı` : ''}. (Güncel Bakiye: ${newCredits} Seans)${sponsorCommissionNotice}`,
       user: updatedUser
     };
   } catch (err: any) {
@@ -1194,6 +1465,8 @@ export async function adminCreateDealerDirectly(data: {
   customReferralCode?: string;
   commissionRate?: number;
   dealerPackageId?: string;
+  sponsorResellerId?: string;
+  referredByCode?: string;
   notes?: string;
 }): Promise<{ success: boolean; message: string; user?: UserMember; referralCode?: string }> {
   try {
@@ -1217,10 +1490,22 @@ export async function adminCreateDealerDirectly(data: {
     }
 
     const uid = generateUid();
-    const initialCredits = Number(data.initialCredits) || 30;
-    const { generateUniqueReferralCode } = await import('./resellerManager');
+    const initialCredits = Number(data.initialCredits) || 0;
+    const {
+      generateUniqueReferralCode,
+      adminSaveReseller,
+      DEALER_REFERRAL_COMMISSION_RATE,
+      getDealerPackages,
+      DEFAULT_DEALER_PACKAGES,
+      recordDealerReferralCommission,
+      recordNewUserReferral
+    } = await import('./resellerManager');
     const referralCode = (data.customReferralCode || '').trim().toUpperCase() || generateUniqueReferralCode('AURA-BAYI');
-    const commissionRate = data.commissionRate !== undefined ? Number(data.commissionRate) : 20;
+    const commissionRate = (data.commissionRate !== undefined && Number(data.commissionRate) > 0)
+      ? Number(data.commissionRate)
+      : DEALER_REFERRAL_COMMISSION_RATE;
+    const sponsorId = (data.sponsorResellerId || '').trim();
+    const sponsorCode = (data.referredByCode || '').trim().toUpperCase();
 
     const newDealerUser: UserMember = {
       uid,
@@ -1231,14 +1516,16 @@ export async function adminCreateDealerDirectly(data: {
       isAllowed: true, // Directly approved by admin
       isApproved: true,
       expiryDate: null, // Unlimited access
-      selectedPackage: data.dealerPackageId || 'silver-dealer',
+      selectedPackage: data.dealerPackageId || 'pkg-603',
       paymentStatus: 'PAID',
       role: 'dealer',
       dealerStatus: 'approved',
       isDealerRequested: true,
       referralCode,
       creditsBalance: initialCredits,
-      dealerPackageId: data.dealerPackageId || 'silver-dealer',
+      cart: [],
+      initialPackageCredited: true,
+      dealerPackageId: data.dealerPackageId || 'pkg-603',
       dealerDetails: {
         companyName: cleanCompany,
         taxNumber: data.taxNumber || '',
@@ -1248,12 +1535,13 @@ export async function adminCreateDealerDirectly(data: {
         referralCode,
         commissionRate,
         creditsBalance: initialCredits,
-        dealerPackageId: data.dealerPackageId || 'silver-dealer',
+        dealerPackageId: data.dealerPackageId || 'pkg-603',
         appliedAt: new Date().toISOString(),
+        approvedAt: new Date().toISOString(),
         notes: data.notes || 'Yönetici tarafından doğrudan tanımlandı.',
       },
-      resellerId: uid,
-      referredByCode: referralCode,
+      resellerId: sponsorId || uid,
+      referredByCode: sponsorCode || referralCode,
       createdAt: new Date().toISOString(),
       lastLoginAt: new Date().toISOString(),
       notes: data.notes || 'Yönetici tarafından doğrudan oluşturulmuş onaylı bayi hesabı.',
@@ -1262,24 +1550,38 @@ export async function adminCreateDealerDirectly(data: {
     // Save to Local Directory
     saveToLocalMembersDirectory(newDealerUser);
 
-    // Save to Firestore & Firebase Auth
+    // Save to Firestore
     try {
-      await ensureFirebaseAuthUser(cleanEmail, cleanPassword);
       const docRef = doc(db, 'users', uid);
       await setDoc(docRef, newDealerUser);
     } catch (fsErr) {
       console.warn('Admin create dealer Firestore notice:', fsErr);
     }
 
-    // Register into Reseller Directory
+    // Directly save into Reseller Directory using the same canonical UID
     try {
-      const { registerNewReseller } = await import('./resellerManager');
-      await registerNewReseller({
+      const nowIso = new Date().toISOString();
+      await adminSaveReseller({
+        uid,
         resellerName: cleanCompany || cleanFullName,
+        fullName: cleanFullName,
+        businessName: cleanCompany,
         email: cleanEmail,
         phone: cleanPhone,
-        customReferralCode: referralCode,
+        referralCode,
+        referredByCode: sponsorCode,
+        sponsorResellerId: sponsorId,
         commissionRate,
+        creditsBalance: initialCredits,
+        dealerPackageId: data.dealerPackageId || 'pkg-603',
+        status: 'active',
+        totalEarnings: 0,
+        paidEarnings: 0,
+        pendingEarnings: 0,
+        totalSalesAmount: 0,
+        totalReferredUsers: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
         notes: `Yönetici tarafından oluşturuldu. Başlangıç Kredisi: ${initialCredits}`,
         bankInfo: {
           bankName: 'Belirtilmedi',
@@ -1287,6 +1589,33 @@ export async function adminCreateDealerDirectly(data: {
           iban: 'TR',
         }
       });
+
+      if (sponsorId || sponsorCode) {
+        await recordNewUserReferral(sponsorId, sponsorCode, newDealerUser);
+        const pkgs = [...getDealerPackages(), ...DEFAULT_DEALER_PACKAGES];
+        const pkg = pkgs.find(p => p.id === (data.dealerPackageId || 'pkg-603'));
+        const pkgPrice = pkg ? Number(pkg.price) : initialCredits;
+        if (pkgPrice > 0) {
+          await recordDealerReferralCommission({
+            buyerUid: uid,
+            buyerName: cleanCompany || cleanFullName,
+            buyerEmail: cleanEmail,
+            buyerPackageId: data.dealerPackageId || 'pkg-603',
+            packageName: pkg?.name || 'Bayi Başlangıç Paketi',
+            amount: pkgPrice,
+            orderId: `INIT-${uid}`,
+            sponsorResellerId: sponsorId,
+            referredByCode: sponsorCode,
+            status: 'approved',
+            commissionType: 'dealer_referral',
+            notes: `Yönetici tarafından eklenen alt bayi (%40) komisyonu — ${cleanCompany}`
+          });
+        }
+      }
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('aurabio_resellers_updated'));
+      }
     } catch (rErr) {
       console.warn('Reseller directory sync notice:', rErr);
     }
@@ -1403,8 +1732,7 @@ export interface MemberOrder {
   items?: { packageId: string; name: string; quantity: number; price: number }[];
 }
 
-const LEGACY_ORDERS_KEY = 'aurabio_member_orders_history_v1';
-const memberOrdersKey = (uid: string) => `${LEGACY_ORDERS_KEY}:${encodeURIComponent(uid)}`;
+const STORAGE_ORDERS_KEY = 'aurabio_member_orders_history_v1';
 
 /**
  * Update member's chosen package
@@ -1526,19 +1854,16 @@ export async function updateMemberProfile(
 export async function recordMemberOrder(order: MemberOrder, user?: UserMember): Promise<boolean> {
   try {
     // 1. Save to LocalStorage
-    if (order.userId) {
-      const key = memberOrdersKey(order.userId);
-      let orders: MemberOrder[] = [];
-      try {
-        const raw = localStorage.getItem(key);
-        orders = raw ? JSON.parse(raw) : [];
-      } catch {
-        orders = [];
-      }
-
-      const updated = [order, ...orders.filter(o => o.id !== order.id)].slice(0, 100);
-      localStorage.setItem(key, JSON.stringify(updated));
+    let orders: MemberOrder[] = [];
+    try {
+      const raw = localStorage.getItem(STORAGE_ORDERS_KEY);
+      orders = raw ? JSON.parse(raw) : [];
+    } catch {
+      orders = [];
     }
+
+    const updated = [order, ...orders.filter(o => o.id !== order.id)].slice(0, 100);
+    localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(updated));
     window.dispatchEvent(new CustomEvent('aurabio_orders_updated'));
 
     // 2. Save to Firestore collection 'orders'
@@ -1568,108 +1893,17 @@ export async function recordMemberOrder(order: MemberOrder, user?: UserMember): 
   }
 }
 
-export interface DealerAuditEntry {
-  key: string;
-  source: 'users' | 'resellers';
-  uid: string;
-  email?: string;
-  role?: string;
-  dealerStatus?: string;
-  isApproved?: boolean;
-  isAllowed?: boolean;
-}
-
-export interface DealerAuditFinding extends DealerAuditEntry {
-  issues: string[];
-}
-
-export interface DealerAuditResult {
-  scannedCount: number;
-  truncated: boolean;
-  pending: DealerAuditEntry[];
-  findings: DealerAuditFinding[];
-}
-
-const DEALER_AUDIT_LIMIT = 500;
-
-/**
- * Salt okunur: users ve resellers koleksiyonlarındaki bayi kayıtlarını tarar. Hiçbir belge yazılmaz.
- * Okuma başarısız olursa hata fırlatır; boş sonuç döndürmez.
- */
-export async function auditDealerStatusConsistency(): Promise<DealerAuditResult> {
-  const [requestedSnap, dealerRoleSnap, resellersSnap] = await Promise.all([
-    getDocs(query(collection(db, 'users'), where('isDealerRequested', '==', true), limit(DEALER_AUDIT_LIMIT))),
-    getDocs(query(collection(db, 'users'), where('role', '==', 'dealer'), limit(DEALER_AUDIT_LIMIT))),
-    getDocs(query(collection(db, 'resellers'), limit(DEALER_AUDIT_LIMIT))),
-  ]);
-
-  const docs = new Map<string, { source: 'users' | 'resellers'; id: string; data: Partial<UserMember> }>();
-  const addAll = (snap: QuerySnapshot, source: 'users' | 'resellers') => {
-    snap.forEach((d) => {
-      docs.set(`${source}:${d.id}`, { source, id: d.id, data: d.data() as Partial<UserMember> });
-    });
-  };
-  addAll(requestedSnap, 'users');
-  addAll(dealerRoleSnap, 'users');
-  addAll(resellersSnap, 'resellers');
-
-  const pending: DealerAuditEntry[] = [];
-  const findings: DealerAuditFinding[] = [];
-
-  docs.forEach(({ source, id, data: u }) => {
-    const entry: DealerAuditEntry = {
-      key: `${source}:${id}`,
-      source,
-      uid: id,
-      email: u.email,
-      role: u.role,
-      dealerStatus: u.dealerStatus,
-      isApproved: u.isApproved,
-      isAllowed: u.isAllowed,
-    };
-
-    const isPending = (u.isDealerRequested === true || u.dealerStatus === 'pending') &&
-      u.dealerStatus !== 'approved' && u.dealerStatus !== 'rejected';
-    if (isPending) pending.push(entry);
-
-    const issues: string[] = [];
-    if (u.dealerStatus === 'approved' && (u.isApproved === false || u.isAllowed === false)) {
-      issues.push('Bayi onaylı ama hesap onay/erişim alanı kapalı');
-    }
-    if (u.dealerStatus !== 'approved' && (u.role === 'dealer' || u.isApproved === true)) {
-      issues.push('Bayi rolü veya onay alanı açık ama dealerStatus onaylı değil');
-    }
-    if (u.dealerStatus === 'pending' && u.isApproved === true) {
-      issues.push('Başvuru beklemede ama isApproved true');
-    }
-    if (issues.length > 0) findings.push({ ...entry, issues });
-  });
-
-  return {
-    scannedCount: docs.size,
-    truncated:
-      requestedSnap.size >= DEALER_AUDIT_LIMIT ||
-      dealerRoleSnap.size >= DEALER_AUDIT_LIMIT ||
-      resellersSnap.size >= DEALER_AUDIT_LIMIT,
-    pending,
-    findings,
-  };
-}
-
 /**
  * Retrieve past orders/purchases for a member
  */
 export async function getMemberOrders(uid: string): Promise<MemberOrder[]> {
-  if (!uid) return [];
-  const key = memberOrdersKey(uid);
   const localOrders: MemberOrder[] = [];
   try {
-    localStorage.removeItem(LEGACY_ORDERS_KEY);
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(STORAGE_ORDERS_KEY);
     if (raw) {
       const parsed: MemberOrder[] = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        localOrders.push(...parsed.filter(o => o.userId === uid));
+        localOrders.push(...parsed.filter(o => o.userId === uid || (o.userEmail && uid.includes(o.userEmail))));
       }
     }
   } catch {
@@ -1688,10 +1922,8 @@ export async function getMemberOrders(uid: string): Promise<MemberOrder[]> {
         if (item.id) map.set(item.id, item);
       });
       localOrders.forEach(o => map.set(o.id, o));
-      const merged = Array.from(map.values())
-        .filter(o => o.userId === uid)
-        .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
-      localStorage.setItem(key, JSON.stringify(merged));
+      const merged = Array.from(map.values()).sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+      localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(merged));
       return merged;
     }
   } catch (fsErr) {
@@ -1742,7 +1974,7 @@ export async function loginMember(
           taxNumber: 'MERKEZ-01',
           taxOffice: 'Bursa / Nilüfer',
           referralCode: adminCode,
-          commissionRate: 30,
+          commissionRate: 40,
           creditsBalance: 9999,
           appliedAt: new Date().toISOString(),
           approvedAt: new Date().toISOString(),
@@ -1750,6 +1982,9 @@ export async function loginMember(
       };
       saveToLocalMembersDirectory(adminUser);
       localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(adminUser));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('aurabio_session_updated', { detail: adminUser }));
+      }
 
       // Activate Master Dealer session for Admin
       try {
@@ -1766,7 +2001,7 @@ export async function loginMember(
           referralCode: adminCode,
           taxNumber: 'MERKEZ-01',
           taxOffice: 'Bursa / Nilüfer',
-          commissionRate: 30,
+          commissionRate: 40,
           creditsBalance: 9999,
           status: 'active' as const,
           joinedAt: adminNowIso,
@@ -1829,26 +2064,30 @@ export async function loginMember(
       return { success: false, message: 'Hatalı şifre girdiniz. Lütfen tekrar deneyin.' };
     }
 
-    // Ensure dealer role and permissions
-    if (userData.role !== 'admin') {
-      userData.role = 'dealer';
-      userData.isDealerRequested = true;
-      userData.dealerStatus = 'approved';
-      userData.isAllowed = true;
-      if (typeof userData.creditsBalance !== 'number') {
-        userData.creditsBalance = 100;
-      }
-    }
-
-    // Update lastLoginAt
-    userData.lastLoginAt = new Date().toISOString();
-    saveToLocalMembersDirectory(userData);
-    localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(userData));
-
-    // Sync active reseller session
+    // Preserve real approval & credit state; reconcile with canonical resellers/{uid} if admin approved via reseller profile
+    let reconciledFromReseller = false;
     try {
-      const { getOrCreateResellerForUser, setActiveResellerSession } = await import('./resellerManager');
-      const resProfile = await getOrCreateResellerForUser(userData);
+      const { getResellerById, getOrCreateResellerForUser, setActiveResellerSession } = await import('./resellerManager');
+      const liveReseller = await getResellerById(userData.uid);
+
+      if (liveReseller && liveReseller.status === 'active' && userData.role !== 'admin') {
+        userData.role = 'dealer';
+        userData.isDealerRequested = true;
+        userData.dealerStatus = 'approved';
+        userData.isApproved = true;
+        userData.isAllowed = true;
+        userData.paymentStatus = 'PAID';
+        if (typeof liveReseller.creditsBalance === 'number') {
+          userData.creditsBalance = liveReseller.creditsBalance;
+        }
+        reconciledFromReseller = true;
+      }
+
+      if (typeof userData.creditsBalance !== 'number') {
+        userData.creditsBalance = 0;
+      }
+
+      const resProfile = liveReseller || await getOrCreateResellerForUser(userData);
       if (resProfile) {
         setActiveResellerSession(resProfile);
       }
@@ -1856,13 +2095,27 @@ export async function loginMember(
       console.debug('Login reseller sync notice:', rErr);
     }
 
+    // Update lastLoginAt
+    userData.lastLoginAt = new Date().toISOString();
+    saveToLocalMembersDirectory(userData);
+    localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(userData));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aurabio_session_updated', { detail: userData }));
+    }
+
     try {
-      await updateDoc(doc(db, 'users', userData.uid), {
+      const updatePayload: Record<string, any> = {
         lastLoginAt: userData.lastLoginAt,
-        role: userData.role,
-        isAllowed: true,
-        dealerStatus: 'approved',
-      });
+      };
+      if (reconciledFromReseller) {
+        updatePayload.role = userData.role;
+        updatePayload.dealerStatus = 'approved';
+        updatePayload.isApproved = true;
+        updatePayload.isAllowed = true;
+        updatePayload.paymentStatus = 'PAID';
+        updatePayload.creditsBalance = userData.creditsBalance ?? 0;
+      }
+      await updateDoc(doc(db, 'users', userData.uid), updatePayload);
     } catch {
       // non-blocking
     }
@@ -1957,9 +2210,10 @@ export function subscribeToMemberStatus(
       docRef,
       (snap) => {
         if (snap.exists()) {
-          const data = snap.data() as UserMember;
+          const data = { ...snap.data(), uid: snap.id } as UserMember;
           saveToLocalMembersDirectory(data);
           localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(data));
+          window.dispatchEvent(new CustomEvent('aurabio_session_updated', { detail: data }));
           onUpdate(data);
         }
       },
@@ -2195,12 +2449,20 @@ export async function adminAddCreditsToMember(
 
     const currentBalance = Number(user.creditsBalance) || 0;
     const newBalance = Math.max(0, currentBalance + creditsToAdd);
+    const shouldApprove = newBalance > 0;
 
     const updatedUser: UserMember = {
       ...user,
       creditsBalance: newBalance,
-      isAllowed: newBalance > 0 ? true : user.isAllowed,
-      paymentStatus: newBalance > 0 ? 'PAID' : user.paymentStatus,
+      isAllowed: shouldApprove ? true : user.isAllowed,
+      isApproved: shouldApprove ? true : user.isApproved,
+      dealerStatus: shouldApprove && (user.role === 'dealer' || user.isDealerRequested) ? 'approved' : user.dealerStatus,
+      paymentStatus: shouldApprove ? 'PAID' : user.paymentStatus,
+      cart: shouldApprove ? [] : user.cart,
+      initialPackageCredited: shouldApprove ? true : user.initialPackageCredited,
+      dealerDetails: user.dealerDetails
+        ? { ...user.dealerDetails, creditsBalance: newBalance }
+        : user.dealerDetails,
     };
 
     saveToLocalMembersDirectory(updatedUser);
@@ -2214,12 +2476,38 @@ export async function adminAddCreditsToMember(
       const docRef = doc(db, 'users', uid);
       await setDoc(docRef, {
         creditsBalance: newBalance,
-        isAllowed: newBalance > 0 ? true : user.isAllowed,
-        paymentStatus: newBalance > 0 ? 'PAID' : user.paymentStatus,
+        isAllowed: updatedUser.isAllowed,
+        isApproved: updatedUser.isApproved,
+        dealerStatus: updatedUser.dealerStatus,
+        paymentStatus: updatedUser.paymentStatus,
+        cart: updatedUser.cart || [],
+        initialPackageCredited: updatedUser.initialPackageCredited || false,
         updatedAt: new Date().toISOString()
       }, { merge: true });
     } catch (fsErr) {
       console.warn('Admin add credits Firestore notice:', fsErr);
+    }
+
+    // Keep resellers/{uid} synced as well
+    try {
+      const { getResellerById, adminSaveReseller, getActiveResellerSession, setActiveResellerSession } = await import('./resellerManager');
+      const res = await getResellerById(uid);
+      if (res) {
+        const updatedRes = {
+          ...res,
+          creditsBalance: newBalance,
+          status: shouldApprove ? ('active' as const) : res.status,
+          updatedAt: new Date().toISOString(),
+        };
+        await adminSaveReseller(updatedRes);
+        const activeRes = getActiveResellerSession();
+        if (activeRes && activeRes.uid === uid) {
+          setActiveResellerSession(updatedRes);
+        }
+        window.dispatchEvent(new CustomEvent('aurabio_resellers_updated'));
+      }
+    } catch {
+      // non-blocking
     }
 
     return {
@@ -2273,14 +2561,6 @@ export async function adminSetMemberAccess(
   durationDays?: number | null
 ): Promise<boolean> {
   try {
-    if (isAllowed) {
-      const target = getLocalMembersDirectory().find(m => m.uid === uid);
-      if (target && target.isDealerRequested && target.dealerStatus !== 'approved') {
-        const res = await adminApproveDealer(uid);
-        if (res.success) return true;
-      }
-    }
-
     let expiryDateStr: string | null = null;
 
     if (isAllowed) {
@@ -2326,6 +2606,16 @@ export async function adminSetMemberAccess(
       );
     } catch (fsErr) {
       console.warn('Admin set member access Firestore update notice:', fsErr);
+    }
+
+    // Promote pending commissions if member access is approved
+    if (isAllowed) {
+      try {
+        const { approvePendingCommissionsForBuyer } = await import('./resellerManager');
+        await approvePendingCommissionsForBuyer(uid);
+      } catch (commErr) {
+        console.debug('Promote pending commissions notice:', commErr);
+      }
     }
 
     return true;

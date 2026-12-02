@@ -38,7 +38,8 @@ import {
   Receipt,
   Home,
   ArrowLeft,
-  Trash2
+  Trash2,
+  UserPlus
 } from 'lucide-react';
 import { 
   Reseller, 
@@ -46,6 +47,7 @@ import {
   BankInfo, 
   DealerPackage,
   DEFAULT_DEALER_PACKAGES,
+  DEALER_REFERRAL_COMMISSION_RATE,
   getDealerPackages,
   subscribeToDealerPackages,
   purchaseDealerPackage,
@@ -71,7 +73,7 @@ import {
   getReferredUsersForReseller,
   subscribeToResellersList
 } from '../utils/resellerManager';
-import { UserMember, BANK_INFO, ADMIN_PHONE } from '../utils/authManager';
+import { UserMember, BANK_INFO, ADMIN_PHONE, registerMember } from '../utils/authManager';
 import { downloadTechnicalReportWord, downloadTechnicalReportPDF } from '../utils/technicalReportExport';
 import { 
   DealerPackageOrder, 
@@ -128,6 +130,15 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
   const [subResellersLoading, setSubResellersLoading] = useState<boolean>(false);
   const [subResellersSearch, setSubResellersSearch] = useState<string>('');
   const [liveResellers, setLiveResellers] = useState<Reseller[]>([]);
+  const [showAddSubDealerForm, setShowAddSubDealerForm] = useState<boolean>(false);
+  const [subDealerFullName, setSubDealerFullName] = useState<string>('');
+  const [subDealerCompanyName, setSubDealerCompanyName] = useState<string>('');
+  const [subDealerEmail, setSubDealerEmail] = useState<string>('');
+  const [subDealerPhone, setSubDealerPhone] = useState<string>('');
+  const [subDealerPassword, setSubDealerPassword] = useState<string>('');
+  const [subDealerPackageId, setSubDealerPackageId] = useState<string>('pkg-603');
+  const [isCreatingSubDealer, setIsCreatingSubDealer] = useState<boolean>(false);
+  const [subDealerMsg, setSubDealerMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Digital Invoices State
   const [invoices, setInvoices] = useState<DigitalInvoice[]>([]);
@@ -150,7 +161,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
   const [dealerOrders, setDealerOrders] = useState<DealerPackageOrder[]>([]);
 
   // Filter & Search in commissions
-  const [commFilter, setCommFilter] = useState<'all' | 'pending' | 'approved' | 'paid'>('all');
+  const [commFilter, setCommFilter] = useState<'all' | 'pending' | 'approved' | 'paid' | 'rejected'>('all');
   const [commSearch, setCommSearch] = useState<string>('');
 
   // Login form state
@@ -219,8 +230,8 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
           // which made dealer credits look like they were not decreasing after scans).
           setActiveReseller(currentSession);
           
-          // Auto-redirect to packages tab if credits are 0 or negative
-          if (currentSession.creditsBalance !== undefined && currentSession.creditsBalance <= 0) {
+          // Auto-redirect only for active dealers whose credit balance reached 0 (never trap pending dealers)
+          if (currentSession.status === 'active' && currentSession.creditsBalance !== undefined && currentSession.creditsBalance <= 0) {
             setActiveTab('packages');
           }
 
@@ -231,7 +242,11 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
           });
 
           getCommissionsForReseller(currentSession.uid)
-            .then(data => { if (isSubscribed) setCommissions(data); })
+            .then(data => {
+              if (isSubscribed) {
+                setCommissions(data);
+              }
+            })
             .catch(() => {});
           getReferredUsersForReseller(currentSession.uid, currentSession.referralCode)
             .then(data => { if (isSubscribed) setReferredUsers(data); })
@@ -272,6 +287,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
 
     window.addEventListener('aurabio_credits_deducted', handleCreditsDeducted);
     window.addEventListener('aurabio_resellers_updated', handleSessionUpdated);
+    window.addEventListener('aurabio_commissions_updated', handleSessionUpdated);
     window.addEventListener('aurabio_session_updated', handleSessionUpdated);
     window.addEventListener('aurabio_invoices_updated', handleInvoicesUpdated);
 
@@ -319,6 +335,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
       isSubscribed = false;
       window.removeEventListener('aurabio_credits_deducted', handleCreditsDeducted);
       window.removeEventListener('aurabio_resellers_updated', handleSessionUpdated);
+      window.removeEventListener('aurabio_commissions_updated', handleSessionUpdated);
       window.removeEventListener('aurabio_session_updated', handleSessionUpdated);
       window.removeEventListener('aurabio_invoices_updated', handleInvoicesUpdated);
       unsubReseller();
@@ -453,7 +470,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
     liveResellers.forEach(r => { if (r.uid) byUid.set(r.uid, r); });
     const merged = referredUsers.map(m => {
       const live = m.uid ? byUid.get(m.uid) : undefined;
-      const statusRaw = live?.status || m.dealerStatus || (m.isApproved || m.isAllowed ? 'active' : 'active');
+      const statusRaw = live?.status || (m.dealerStatus === 'approved' || m.isApproved || m.isAllowed || m.role === 'admin' ? 'active' : 'pending');
       return {
         uid: m.uid,
         resellerName: m.fullName || live?.resellerName || 'Davet Edilen Üye',
@@ -461,7 +478,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
         email: m.email || live?.email || '',
         phone: m.phone || live?.phone || '',
         referralCode: m.referralCode || live?.referralCode || '-',
-        commissionRate: live?.commissionRate ?? 20,
+        commissionRate: live?.commissionRate && live.commissionRate > 0 ? live.commissionRate : DEALER_REFERRAL_COMMISSION_RATE,
         bankInfo: live?.bankInfo || { bankName: '', accountHolder: m.fullName || '', iban: '' },
         status: statusRaw as Reseller['status'],
         totalEarnings: live?.totalEarnings || 0,
@@ -469,7 +486,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
         pendingEarnings: live?.pendingEarnings || 0,
         totalSalesAmount: live?.totalSalesAmount || 0,
         totalReferredUsers: live?.totalReferredUsers || 0,
-        creditsBalance: Number.isFinite(live?.creditsBalance) ? live!.creditsBalance! : (m.creditsBalance ?? 100),
+        creditsBalance: Number.isFinite(live?.creditsBalance) ? live!.creditsBalance! : (m.creditsBalance ?? 0),
         totalScans: live?.totalScans || 0,
         createdAt: m.createdAt || live?.createdAt || '',
         updatedAt: live?.updatedAt || '',
@@ -614,6 +631,64 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
     onClose();
   };
 
+  const handleAddSubDealerSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeReseller) return;
+    if (!subDealerFullName.trim() || !subDealerCompanyName.trim() || !subDealerEmail.trim() || !subDealerPhone.trim() || subDealerPassword.trim().length < 4) {
+      setSubDealerMsg({ type: 'error', text: 'Lütfen tüm alanları doldurun (şifre en az 4 karakter olmalıdır).' });
+      return;
+    }
+
+    setIsCreatingSubDealer(true);
+    setSubDealerMsg(null);
+    try {
+      const res = await registerMember(
+        subDealerFullName.trim(),
+        subDealerEmail.trim(),
+        subDealerPhone.trim(),
+        subDealerPassword.trim(),
+        subDealerPackageId,
+        activeReseller.uid,
+        activeReseller.referralCode,
+        {
+          companyName: subDealerCompanyName.trim(),
+          taxNumber: 'Belirtilmedi',
+          taxOffice: 'Belirtilmedi',
+          businessField: 'Biyo-Rezonans & Frekans Merkezi',
+          whatsapp: subDealerPhone.trim(),
+          address: '',
+          notes: `${activeReseller.resellerName} (${activeReseller.referralCode}) tarafından eklendi`,
+        },
+        { preserveSession: true }
+      );
+
+      if (res.success) {
+        const chosenPkg = dealerPackages.find(p => p.id === subDealerPackageId) || dealerPackages[0];
+        const rate = activeReseller.commissionRate > 0 ? activeReseller.commissionRate : DEALER_REFERRAL_COMMISSION_RATE;
+        const estComm = chosenPkg ? Math.round((chosenPkg.price * rate) / 100 * 100) / 100 : 0;
+        setSubDealerMsg({
+          type: 'success',
+          text: `${subDealerCompanyName.trim()} bayisi eklendi! Yönetici onayından sonra %${rate} bayilik komisyonunuz (+$${estComm.toLocaleString('tr-TR')}) onaylı bakiyenize aktarılacaktır.`
+        });
+        setSubDealerFullName('');
+        setSubDealerCompanyName('');
+        setSubDealerEmail('');
+        setSubDealerPhone('');
+        setSubDealerPassword('');
+        setShowAddSubDealerForm(false);
+        await loadReferredUsersList(true);
+        const updatedComms = await getCommissionsForReseller(activeReseller.uid);
+        setCommissions(updatedComms);
+      } else {
+        setSubDealerMsg({ type: 'error', text: res.message || 'Alt bayi eklenemedi.' });
+      }
+    } catch (err: any) {
+      setSubDealerMsg({ type: 'error', text: err?.message || 'Alt bayi eklenirken hata oluştu.' });
+    } finally {
+      setIsCreatingSubDealer(false);
+    }
+  };
+
   // Filter commissions
   const filteredCommissions = commissions.filter(c => {
     if (commFilter !== 'all' && c.status !== commFilter) return false;
@@ -622,8 +697,10 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
       return (
         (c.transactionId || '').toLowerCase().includes(q) ||
         (c.userId || '').toLowerCase().includes(q) ||
+        (c.buyerName || '').toLowerCase().includes(q) ||
         (c.packageName || '').toLowerCase().includes(q) ||
-        (c.referralCode || '').toLowerCase().includes(q)
+        (c.referralCode || '').toLowerCase().includes(q) ||
+        (c.notes || '').toLowerCase().includes(q)
       );
     }
     return true;
@@ -634,8 +711,8 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
   const tgUrl = activeReseller ? generateTelegramShareUrl(activeReseller.referralCode) : '#';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/90 backdrop-blur-xl animate-fade-in overflow-y-auto">
-      <div className="relative w-full max-w-5xl bg-slate-900 border border-emerald-500/40 rounded-3xl p-4 sm:p-7 shadow-2xl shadow-emerald-950/80 space-y-6 max-h-[95vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/90 backdrop-blur-xl animate-fade-in overflow-y-auto overflow-x-hidden">
+      <div className="relative w-full max-w-5xl bg-slate-900 border border-emerald-500/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 shadow-2xl shadow-emerald-950/80 space-y-5 max-h-[92dvh] overflow-y-auto overflow-x-hidden">
         
         {/* Top Quick Navigation Bar (Geri, Ana Sayfa, Kapat & Aksiyonlar) */}
         <div className="flex items-center justify-between gap-2 pb-1">
@@ -671,7 +748,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
             {activeReseller && (
               <div className="hidden sm:flex px-3 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 text-xs font-semibold items-center gap-1.5">
                 <Percent className="w-3.5 h-3.5 text-emerald-400" />
-                <span>%{activeReseller.commissionRate || 20} Komisyon</span>
+                <span>%{activeReseller.commissionRate || DEALER_REFERRAL_COMMISSION_RATE} Bayi Ekleme Kazancı</span>
               </div>
             )}
             {activeReseller && (
@@ -785,7 +862,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                 Yeni Bayilik Başvurusu & Ortaklık
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                AuraBio Frekans sisteminin resmi bayisi ve çözüm ortağı olun. Üyelerinize frekans sağlarken her lisans yenilemesinden <strong className="text-emerald-400">%20-%25 komisyon</strong> kazanın.
+                AuraBio Frekans sisteminin resmi bayisi ve çözüm ortağı olun. Yeni bayi eklediğinizde veya davet linkinizle bayi kaydı alındığında <strong className="text-emerald-400">%40 bayi ekleme komisyonu</strong> kazanın.
               </p>
 
               {applyMsg && (
@@ -812,7 +889,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div className="space-y-1">
                     <label className="text-[11px] font-semibold text-slate-300">E-Posta:</label>
                     <input
@@ -954,7 +1031,13 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
               </button>
 
               <button
-                onClick={() => setActiveTab('presentation')}
+                onClick={() => {
+                  if (onOpenBusinessPresentation) {
+                    onOpenBusinessPresentation();
+                  } else {
+                    setActiveTab('presentation');
+                  }
+                }}
                 className={`px-4 py-2 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'presentation'
                     ? 'bg-gradient-to-r from-teal-600 to-indigo-600 text-white shadow-md'
@@ -962,9 +1045,9 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span>İş Sunum Raporu & Katalog</span>
+                <span>İş Sunum Kataloğu</span>
                 <span className="px-1.5 py-0.2 bg-indigo-900 text-indigo-200 border border-indigo-500/50 rounded-full text-[10px] font-bold">
-                  PDF / Web
+                  Tam Sayfa
                 </span>
               </button>
 
@@ -1049,7 +1132,19 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
             {/* TAB 1: OVERVIEW & FINANCIAL METRICS */}
             {activeTab === 'overview' && (
               <div className="space-y-6 animate-fade-in">
-                {/* 5 Cards Metrics including Credits Balance */}
+                {activeReseller.status === 'pending' && (
+                  <div className="p-4 rounded-2xl bg-amber-950/60 border border-amber-500/50 flex items-start gap-3 text-xs text-amber-100">
+                    <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <div className="font-bold text-amber-200">Bayi Başvurunuz Yönetici Onayı Bekliyor</div>
+                      <p className="text-amber-200/80 leading-relaxed">
+                        Yönetici onayını verdiğinde kayıt sırasında seçtiğiniz paketin seans kredileri hesabınıza tek seferde otomatik olarak tanımlanacaktır.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Cards Metrics including Credits Balance */}
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
                   
                   {/* Active Scan Credits Pool */}
@@ -1079,7 +1174,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                           ? 'text-rose-400'
                           : 'text-teal-300'
                       }`}>
-                        {activeReseller.creditsBalance !== undefined ? activeReseller.creditsBalance : 100}
+                        {activeReseller.creditsBalance !== undefined ? activeReseller.creditsBalance : 0}
                       </span>
                       <span className="text-[10px] text-slate-400 font-semibold">Seans</span>
                     </div>
@@ -1106,7 +1201,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       <TrendingUp className="w-4 h-4 text-emerald-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-slate-100 font-mono">
-                      {(activeReseller.totalSalesAmount || 0).toLocaleString('tr-TR')} $
+                      ${(activeReseller.totalSalesAmount || 0).toLocaleString('tr-TR')}
                     </div>
                     <div className="text-[10px] text-slate-500">
                       Yönlendirilen üye cirosu
@@ -1116,14 +1211,14 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                   {/* Total Earned Commission */}
                   <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 space-y-2">
                     <div className="flex items-center justify-between text-emerald-300">
-                      <span className="text-xs font-bold">Kazanılan Komisyon</span>
+                      <span className="text-xs font-bold">Toplam %40 Bayi Kazancı</span>
                       <Award className="w-4 h-4 text-emerald-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-emerald-300 font-mono">
-                      {(activeReseller.totalEarnings || 0).toLocaleString('tr-TR')} $
+                      ${(activeReseller.totalEarnings || 0).toLocaleString('tr-TR')}
                     </div>
-                    <div className="text-[10px] text-emerald-400/70 font-medium">
-                      %{activeReseller.commissionRate || 20} hak ediş oranı
+                    <div className="text-[10px] text-emerald-400/80 font-medium">
+                      %{activeReseller.commissionRate || DEALER_REFERRAL_COMMISSION_RATE} bayi ekleme kazancı
                     </div>
                   </div>
 
@@ -1134,7 +1229,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       <CheckCircle2 className="w-4 h-4 text-teal-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-teal-300 font-mono">
-                      {(activeReseller.paidEarnings || 0).toLocaleString('tr-TR')} $
+                      ${(activeReseller.paidEarnings || 0).toLocaleString('tr-TR')}
                     </div>
                     <div className="text-[10px] text-slate-500">
                       Hesaba aktarılan tutar
@@ -1148,27 +1243,31 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       <Clock className="w-4 h-4 text-amber-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-amber-300 font-mono">
-                      {(activeReseller.pendingEarnings || 0).toLocaleString('tr-TR')} $
+                      ${(activeReseller.pendingEarnings || 0).toLocaleString('tr-TR')}
                     </div>
                     <div className="text-[10px] text-amber-400/80">
-                      Transfer edilecek
+                      Transfer edilecek onaylı hak
                     </div>
                   </div>
                 </div>
 
+
                 {/* Quick Share Callout Banner */}
                 <div className="p-5 rounded-3xl bg-gradient-to-r from-emerald-950/80 via-teal-950/60 to-slate-950/90 border border-emerald-500/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
                         ÖZEL DAVET KODUNUZ
                       </span>
                       <strong className="text-sm sm:text-base font-mono text-emerald-200">
                         {activeReseller.referralCode}
                       </strong>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-extrabold">
+                        %{activeReseller.commissionRate || DEALER_REFERRAL_COMMISSION_RATE} Bayi Ekleme Kazancı
+                      </span>
                     </div>
                     <p className="text-xs text-slate-300">
-                      Bu bağlantı üzerinden kayıt olan tüm üyelerin lisans yenilemelerinden komisyon otomatik olarak hesabınıza işlenir.
+                      Doğrudan Bayilerim sekmesinden yeni bayi eklediğinizde veya davet linkinizle kayıt olunup bayiniz seçildiğinde, onay sonrası <strong className="text-emerald-300">%{activeReseller.commissionRate || DEALER_REFERRAL_COMMISSION_RATE} komisyon</strong> otomatik hesabınıza işlenir.
                     </p>
                   </div>
 
@@ -1214,6 +1313,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                 </div>
               </div>
             )}
+
 
             {/* TAB: DANIŞANLARIM & KAYITLI ÜYELERİM (CLIENTS & REFERRED USERS) */}
             {activeTab === 'clients' && (
@@ -1418,52 +1518,239 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
               </div>
             )}
 
-            {/* TAB: İŞ SUNUM RAPORU & DİJİTAL KATALOG */}
+            {/* TAB: BAYİLERİM, ALT BAYİ EKLEME & %40 KAZANÇ */}
             {activeTab === 'bayilerim' && (
               <div className="space-y-6 animate-fade-in">
                 {/* Header Banner */}
-                <div className="p-5 rounded-3xl bg-gradient-to-r from-teal-950/80 via-slate-950 to-emerald-950/70 border border-teal-500/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="p-5 rounded-3xl bg-gradient-to-r from-teal-950/80 via-slate-950 to-emerald-950/70 border border-teal-500/40 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Users className="w-5 h-5 text-teal-400" />
-                      <h3 className="text-base font-extrabold text-slate-100">Bayilerim & Kredi Durumları</h3>
+                      <h3 className="text-base font-extrabold text-slate-100">Bayilerim, Alt Bayi Ekleme & %40 Kazanç</h3>
                       <span className="px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 text-[10px] font-bold font-mono">
                         {activeReseller.referralCode}
                       </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-extrabold">
+                        %{activeReseller.commissionRate || DEALER_REFERRAL_COMMISSION_RATE} Komisyon
+                      </span>
                     </div>
                     <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-                      Sizin davet kodunuzla (<strong className="text-teal-300">{activeReseller.referralCode}</strong>) kayıt olan tüm danışanlarınız ve üyeleriniz ile onların seans kredi bakiyeleri burada <strong className="text-emerald-300">anlık (canlı)</strong> olarak listelenir. Her tarama anında kredi bakiyesi otomatik güncellenir.
+                      Doğrudan buradan yeni bayi ekleyebilir veya davet linkinizi (<strong className="text-teal-300">{activeReseller.referralCode}</strong>) paylaşabilirsiniz. Ağınızdaki her yeni bayi onaylandığında <strong className="text-emerald-300">%{activeReseller.commissionRate || DEALER_REFERRAL_COMMISSION_RATE} bayi ekleme kazancı</strong> hesabınıza yansır.
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
                     <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddSubDealerForm(prev => !prev);
+                        setSubDealerMsg(null);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-950/60"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      <span>{showAddSubDealerForm ? 'Formu Kapat' : 'Yeni Bayi Ekle (+%40 Kazanç)'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(generateRegisterLink(activeReseller.referralCode));
+                        setCopiedRegLink(true);
+                        setTimeout(() => setCopiedRegLink(false), 2500);
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedRegLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedRegLink ? 'Kayıt Linki Kopyalandı!' : 'Bayi Kayıt Linki'}</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => loadReferredUsersList()}
                       disabled={subResellersLoading}
-                      className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                     >
                       <RefreshCw className={`w-4 h-4 ${subResellersLoading ? 'animate-spin' : ''}`} />
                       <span>Yenile</span>
                     </button>
-                    <span className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      CANLI SENKRONİZASYON
-                    </span>
                   </div>
                 </div>
 
+                {subDealerMsg && (
+                  <div className={`p-3.5 rounded-2xl border text-xs flex items-center gap-2.5 ${
+                    subDealerMsg.type === 'success'
+                      ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-200'
+                      : 'bg-rose-950/70 border-rose-500/50 text-rose-200'
+                  }`}>
+                    {subDealerMsg.type === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                    )}
+                    <span className="font-medium">{subDealerMsg.text}</span>
+                  </div>
+                )}
+
+                {/* Inline Add Sub-Dealer Form */}
+                {showAddSubDealerForm && (
+                  <form
+                    onSubmit={handleAddSubDealerSubmit}
+                    className="p-5 rounded-3xl bg-slate-950/90 border-2 border-emerald-500/50 space-y-4 shadow-xl shadow-emerald-950/50"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                      <div className="flex items-center gap-2">
+                        <UserPlus className="w-4 h-4 text-emerald-400" />
+                        <h4 className="text-sm font-extrabold text-emerald-300">Alt Bayi Ekle (+%{activeReseller.commissionRate || DEALER_REFERRAL_COMMISSION_RATE} Bayi Kazancı)</h4>
+                      </div>
+                      <span className="text-[11px] text-slate-400">
+                        Üst Bayi: <strong className="text-emerald-300 font-mono">{activeReseller.referralCode}</strong>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-300">Yetkili Ad Soyad *</label>
+                        <input
+                          type="text"
+                          required
+                          value={subDealerFullName}
+                          onChange={(e) => setSubDealerFullName(e.target.value)}
+                          placeholder="Örn: Ayşe Demir"
+                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-500 text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-300">Firma / Klinik Adı *</label>
+                        <input
+                          type="text"
+                          required
+                          value={subDealerCompanyName}
+                          onChange={(e) => setSubDealerCompanyName(e.target.value)}
+                          placeholder="Örn: Şifa Bio-Rezonans"
+                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-500 text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-300">Telefon / WhatsApp *</label>
+                        <input
+                          type="tel"
+                          required
+                          value={subDealerPhone}
+                          onChange={(e) => setSubDealerPhone(e.target.value)}
+                          placeholder="05XX XXX XX XX"
+                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-500 text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-300">Giriş E-Posta *</label>
+                        <input
+                          type="email"
+                          required
+                          value={subDealerEmail}
+                          onChange={(e) => setSubDealerEmail(e.target.value)}
+                          placeholder="altbayi@klinik.com"
+                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-500 text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-300">Giriş Şifresi *</label>
+                        <input
+                          type="password"
+                          required
+                          minLength={4}
+                          value={subDealerPassword}
+                          onChange={(e) => setSubDealerPassword(e.target.value)}
+                          placeholder="En az 4 karakter"
+                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-500 text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-300">Bayi Başlangıç Paketi *</label>
+                        <select
+                          value={subDealerPackageId}
+                          onChange={(e) => setSubDealerPackageId(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-500 text-xs text-slate-100 outline-none"
+                        >
+                          {dealerPackages.map((pkg) => {
+                            const rate = activeReseller.commissionRate || DEALER_REFERRAL_COMMISSION_RATE;
+                            const comm = Math.round((pkg.price * rate) / 100 * 100) / 100;
+                            return (
+                              <option key={pkg.id} value={pkg.id}>
+                                {pkg.name} ({pkg.scanCredits} Seans • ${pkg.price} ➔ +${comm} Kazanç)
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const chosenPkg = dealerPackages.find(p => p.id === subDealerPackageId) || dealerPackages[0];
+                      const rate = activeReseller.commissionRate > 0 ? activeReseller.commissionRate : DEALER_REFERRAL_COMMISSION_RATE;
+                      const estComm = chosenPkg ? Math.round((chosenPkg.price * rate) / 100 * 100) / 100 : 0;
+                      return chosenPkg ? (
+                        <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-300">
+                            Seçilen Paket: <strong className="text-white">{chosenPkg.name}</strong> (${chosenPkg.price.toLocaleString('tr-TR')})
+                          </span>
+                          <span className="font-extrabold text-emerald-300 font-mono">
+                            Bayi Ekleme Kazancınız (%{rate}): +${estComm.toLocaleString('tr-TR')}
+                          </span>
+                        </div>
+                      ) : null;
+                    })()}
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddSubDealerForm(false)}
+                        className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+                      >
+                        Vazgeç
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isCreatingSubDealer}
+                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        {isCreatingSubDealer ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                        <span>{isCreatingSubDealer ? 'Kaydediliyor...' : 'Alt Bayiyi Kaydet'}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
+
                 {/* Metrics Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
                     <div className="flex items-center justify-between text-slate-400">
-                      <span className="text-xs font-medium">Toplam Danışan / Üye</span>
+                      <span className="text-xs font-medium">Toplam Alt Bayi / Üye</span>
                       <Users className="w-4 h-4 text-teal-400" />
                     </div>
                     <div className="text-2xl font-bold text-slate-100 font-mono">
                       {subResellers.length}
                     </div>
                     <div className="text-[10px] text-slate-500">
-                      Davet kodunuza bağlı üyeler
+                      Davet kodunuza bağlı bayiler
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/40 space-y-1">
+                    <div className="flex items-center justify-between text-emerald-300">
+                      <span className="text-xs font-medium">Toplam %40 Bayi Kazancı</span>
+                      <Award className="w-4 h-4 text-emerald-400" />
+                    </div>
+                    <div className="text-2xl font-bold text-emerald-300 font-mono">
+                      ${(activeReseller.totalEarnings || 0).toLocaleString('tr-TR')}
+                    </div>
+                    <div className="text-[10px] text-emerald-400/80">
+                      Bekleyen işlem: ${commissions.filter(c => c.status === 'pending').reduce((s, c) => s + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')}
                     </div>
                   </div>
 
@@ -1476,7 +1763,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       {subResellers.reduce((t, r) => t + (typeof r.creditsBalance === 'number' ? r.creditsBalance : 0), 0).toLocaleString('tr-TR')}
                     </div>
                     <div className="text-[10px] text-teal-400/80">
-                      Tüm danışanlarınızın seans kredi havuzu
+                      Alt bayilerinizin kredi havuzu
                     </div>
                   </div>
 
@@ -1489,7 +1776,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       {subResellers.filter(r => (r.creditsBalance ?? 0) < 20).length}
                     </div>
                     <div className="text-[10px] text-amber-400/80">
-                      20 seansın altında kredisi olan üyeler
+                      20 seansın altında kredisi olan bayiler
                     </div>
                   </div>
                 </div>
@@ -1501,7 +1788,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                       type="text"
                       value={subResellersSearch}
                       onChange={(e) => setSubResellersSearch(e.target.value)}
-                      placeholder="Danışan adı, e-posta veya referans kodu ara..."
+                      placeholder="Bayi adı, e-posta veya referans kodu ara..."
                       className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 outline-none"
                     />
                     <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
@@ -1515,7 +1802,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                         (r.email || '').toLowerCase().includes(q) ||
                         (r.referralCode || '').toLowerCase().includes(q)
                       );
-                    }).length} Danışan Bulundu
+                    }).length} Kayıt
                   </span>
                 </div>
 
@@ -1527,16 +1814,17 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                   </div>
                 ) : subResellers.length === 0 ? (
                   <div className="p-10 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-2xl">
-                    Henüz davet kodunuza bağlı bir danışan / üye bulunmuyor. Davet linkinizi paylaştığınız üyeler otomatik olarak burada listelenir.
+                    Henüz eklediğiniz veya davet kodunuzla kayıt olmuş bir alt bayi bulunmuyor. Yukarıdaki "Yeni Bayi Ekle (+%40 Kazanç)" butonunu kullanabilir veya kayıt linkinizi paylaşabilirsiniz.
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/90">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-800 bg-slate-900/60 text-slate-400 font-semibold">
-                          <th className="py-3 px-4">Danışan / Üye</th>
+                          <th className="py-3 px-4">Bayi / Üye</th>
                           <th className="py-3 px-4">Referans Kodu</th>
                           <th className="py-3 px-4">Durum</th>
+                          <th className="py-3 px-4 text-right">%40 Kazancınız</th>
                           <th className="py-3 px-4 text-right">Kalan Kredi</th>
                           <th className="py-3 px-4 text-right">Toplam Tarama</th>
                           <th className="py-3 px-4">Kayıt Tarihi</th>
@@ -1553,7 +1841,18 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                               (r.referralCode || '').toLowerCase().includes(q)
                             );
                           })
-                          .map(r => (
+                          .map(r => {
+                            const subComms = commissions.filter(
+                              c => c.status !== 'rejected' && (
+                                (c.buyerUid && c.buyerUid === r.uid) ||
+                                (c.buyerEmail && r.email && c.buyerEmail.toLowerCase() === r.email.toLowerCase()) ||
+                                (c.transactionId && r.uid && c.transactionId.includes(r.uid))
+                              )
+                            );
+                            const subEarned = subComms.reduce((s, c) => s + (c.commissionAmount || 0), 0);
+                            const hasPending = subComms.some(c => c.status === 'pending');
+
+                            return (
                             <tr key={r.uid} className="hover:bg-slate-900/40 transition-colors">
                               <td className="py-3.5 px-4">
                                 <div className="font-bold text-slate-100 flex items-center gap-2">
@@ -1579,6 +1878,18 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                                   {r.status === 'pending' ? 'Beklemede' : ['suspended', 'rejected'].includes(String(r.status)) ? 'Askıda' : 'Aktif'}
                                 </span>
                               </td>
+                              <td className="py-3.5 px-4 text-right font-mono">
+                                {subComms.length > 0 ? (
+                                  <div>
+                                    <span className="font-extrabold text-emerald-400">+${subEarned.toLocaleString('tr-TR')}</span>
+                                    <span className={`block text-[10px] ${hasPending ? 'text-amber-300' : 'text-teal-400'}`}>
+                                      {hasPending ? 'Onay Bekliyor (%40)' : 'Onaylandı (%40)'}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] text-slate-500">—</span>
+                                )}
+                              </td>
                               <td className="py-3.5 px-4 text-right">
                                 <div className="flex items-center justify-end gap-1.5">
                                   <Coins className="w-3.5 h-3.5 text-teal-500" />
@@ -1598,7 +1909,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                                 {r.createdAt ? new Date(r.createdAt).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}
                               </td>
                             </tr>
-                          ))}
+                          );})}
                       </tbody>
                     </table>
                     {subResellers.filter(r => {
@@ -1906,10 +2217,10 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                   <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-1.5">
                     <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
                       <TrendingUp className="w-4 h-4 text-amber-400" />
-                      <span>2. Şeffaf Gelir Modeli</span>
+                      <span>2. Şeffaf Seans Gelir Modeli</span>
                     </div>
                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                      Seans uygulama gelirleri ve %20 referans komisyonu ile sürdürülebilir kazanç simülasyonu.
+                      1,00 $ / Seans birim maliyetli kredi paketleri ile sürdürülebilir klinik ve bireysel seans kazancı.
                     </p>
                   </div>
 
@@ -1945,7 +2256,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                   <div className="px-4 py-2 rounded-2xl bg-teal-950/90 border border-teal-500/50 text-right shrink-0">
                     <div className="text-[10px] text-teal-400 font-semibold">Mevcut Seans Krediniz:</div>
                     <div className="text-xl font-black font-mono text-emerald-300">
-                      {activeReseller.creditsBalance !== undefined ? activeReseller.creditsBalance : 100} <span className="text-xs font-normal">Kredi</span>
+                      {activeReseller.creditsBalance !== undefined ? activeReseller.creditsBalance : 0} <span className="text-xs font-normal">Kredi</span>
                     </div>
                   </div>
                 </div>
@@ -1969,57 +2280,64 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                 )}
 
                 {/* Packages Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                   {dealerPackages.map((dp) => {
-                    const isPurchasing = purchasingPkgId === dp.id;
                     const isPopular = Boolean(dp.popular);
 
                     return (
                       <div
                         key={dp.id}
-                        className={`p-6 rounded-3xl border transition-all flex flex-col justify-between space-y-5 relative overflow-hidden ${
+                        className={`p-5 rounded-3xl border transition-all flex flex-col justify-between space-y-4 relative overflow-hidden ${
                           isPopular
                             ? 'bg-slate-950/95 border-teal-500/60 shadow-2xl shadow-teal-950/50 ring-2 ring-teal-500/40'
                             : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
                         }`}
                       >
-                        {isPopular && (
-                          <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-500 to-teal-500 text-slate-950 font-black text-[9px] uppercase px-3 py-1 rounded-bl-xl shadow-md">
-                            EN ÇOK TERCİH EDİLEN
-                          </div>
-                        )}
-
-                        <div className="space-y-4">
-                          <div>
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
                             <span className="px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 text-[10px] font-bold">
                               {dp.badge || 'BAYİ PAKETİ'}
                             </span>
-                            <h4 className="text-lg font-black text-slate-100 mt-2">{dp.name}</h4>
+                            {isPopular && (
+                              <span className="bg-gradient-to-r from-amber-500 to-teal-500 text-slate-950 font-black text-[9px] uppercase px-2.5 py-0.5 rounded-full shadow-md">
+                                ★ EN ÇOK TERCİH EDİLEN
+                              </span>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="text-lg font-black text-teal-300 font-mono">
+                              {dp.scanCredits.toLocaleString('tr-TR')} Seans Kredisi
+                            </div>
+                            <div className="text-xs text-amber-300 font-bold">
+                              {dp.unitCostText || '1,00 $ / Seans'}
+                            </div>
+                            <h4 className="text-base font-black text-slate-100 mt-1">{dp.name}</h4>
                             <p className="text-xs text-slate-400 mt-1">{dp.targetAudience}</p>
                           </div>
 
-                          {/* Price & Credit box */}
-                          <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1.5">
-                            <div className="flex items-baseline justify-between">
-                              <span className="text-2xl font-black text-emerald-400 font-mono tracking-tight">
-                                {dp.priceText || `${dp.price} $`}
-                              </span>
-                              <span className="text-xs font-bold text-teal-300 font-mono bg-teal-950 px-2.5 py-1 rounded-xl border border-teal-500/40">
-                                +{dp.scanCredits} Seans
+                          {/* Price Metrics */}
+                          <div className="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-[11px]">
+                            <div>
+                              <span className="text-slate-400 block text-[10px]">Paket Satış Tutarı</span>
+                              <span className="text-lg font-black text-emerald-400 font-mono tracking-tight">
+                                {dp.priceText || `$${dp.price.toLocaleString('tr-TR')}`}
                               </span>
                             </div>
-                            <div className="text-xs text-amber-300/90 font-semibold flex items-center gap-1">
-                              <Zap className="w-3.5 h-3.5 text-amber-400" />
-                              <span>{dp.unitCostText || `${Math.round(dp.price / dp.scanCredits)} $ / Seans`}</span>
+                            <div className="text-right">
+                              <span className="text-slate-400 block text-[10px]">Birim Seans</span>
+                              <span className="text-xs font-bold text-amber-300 font-mono">
+                                {dp.unitCostText || '1,00 $ / Seans'}
+                              </span>
                             </div>
                           </div>
 
                           {/* Feature List */}
-                          <div className="space-y-2 pt-1">
+                          <div className="space-y-1.5 pt-1">
                             <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">Paket Avantajları:</span>
                             {dp.features.map((feat, fIdx) => (
-                              <div key={fIdx} className="flex items-center gap-2 text-xs text-slate-300">
-                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                              <div key={fIdx} className="flex items-start gap-2 text-xs text-slate-300">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                                 <span>{feat}</span>
                               </div>
                             ))}
@@ -2029,13 +2347,13 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                         {/* Purchase Button */}
                         <button
                           onClick={() => handleOpenOrderModal(dp)}
-                          className={`w-full py-3.5 rounded-2xl font-black text-xs transition-all flex items-center justify-center gap-2 shadow-lg cursor-pointer ${
+                          className={`w-full py-3 rounded-2xl font-black text-xs transition-all flex items-center justify-center gap-2 shadow-lg cursor-pointer ${
                             isPopular
                               ? 'bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 shadow-teal-950/70'
                               : 'bg-slate-800 hover:bg-slate-700 text-white shadow-slate-950/50'
                           }`}
                         >
-                          <Coins className="w-4 h-4" />
+                          <Coins className="w-4 h-4 shrink-0" />
                           <span>Paketi Seç & Satın Alma Talebi Oluştur</span>
                         </button>
                       </div>
@@ -2470,36 +2788,59 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
             {/* TAB 3: COMMISSIONS & TRANSACTIONS TABLE */}
             {activeTab === 'commissions' && (
               <div className="space-y-4 animate-fade-in">
-                {/* Search & Filter Bar */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-slate-950/80 rounded-2xl border border-slate-800">
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      value={commSearch}
-                      onChange={(e) => setCommSearch(e.target.value)}
-                      placeholder="İşlem No, Maskeli Üye ID veya Paket Adı Ara..."
-                      className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 outline-none"
-                    />
-                    <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                {/* Summary Mini Banner */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 flex items-center justify-between">
+                    <span className="text-xs font-bold text-emerald-300">Onaylanan / Ödenen:</span>
+                    <span className="text-base font-black font-mono text-white">
+                      ${commissions.filter(c => c.status === 'approved' || c.status === 'paid').reduce((s, c) => s + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')}
+                    </span>
                   </div>
+                  <div className="p-3.5 rounded-2xl bg-amber-950/30 border border-amber-500/30 flex items-center justify-between">
+                    <span className="text-xs font-bold text-amber-300">Bekleyen İşlem:</span>
+                    <span className="text-base font-black font-mono text-white">
+                      ${commissions.filter(c => c.status === 'pending').reduce((s, c) => s + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')}
+                    </span>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-300">Toplam Kayıt:</span>
+                    <span className="text-base font-black font-mono text-teal-300">{commissions.length} İşlem</span>
+                  </div>
+                </div>
 
-                  <div className="flex items-center gap-1.5 text-xs">
-                    {(['all', 'pending', 'approved', 'paid'] as const).map((st) => (
-                      <button
-                        key={st}
-                        onClick={() => setCommFilter(st)}
-                        className={`px-3 py-1.5 rounded-xl font-medium transition-all ${
-                          commFilter === st
-                            ? 'bg-emerald-600 text-white font-bold'
-                            : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        {st === 'all' && 'Tümü'}
-                        {st === 'pending' && 'Bekleyenler'}
-                        {st === 'approved' && 'Onaylananlar'}
-                        {st === 'paid' && 'Ödenenler'}
-                      </button>
-                    ))}
+                {/* Search & Filter Bar */}
+                <div className="flex flex-col gap-3 p-3 bg-slate-950/80 rounded-2xl border border-slate-800">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="relative flex-1">
+                      <input
+                        type="text"
+                        value={commSearch}
+                        onChange={(e) => setCommSearch(e.target.value)}
+                        placeholder="İşlem No, Maskeli Üye ID, Paket veya Not Ara..."
+                        className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 outline-none"
+                      />
+                      <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      {(['all', 'pending', 'approved', 'paid', 'rejected'] as const).map((st) => (
+                        <button
+                          key={st}
+                          onClick={() => setCommFilter(st)}
+                          className={`px-3 py-1.5 rounded-xl font-medium transition-all cursor-pointer ${
+                            commFilter === st
+                              ? 'bg-emerald-600 text-white font-bold'
+                              : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {st === 'all' && 'Tümü'}
+                          {st === 'pending' && 'Bekleyenler'}
+                          {st === 'approved' && 'Onaylananlar'}
+                          {st === 'paid' && 'Ödenenler'}
+                          {st === 'rejected' && 'Reddedilenler'}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -2509,11 +2850,11 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800 tracking-wider">
                         <tr>
-                          <th className="py-3 px-4">İşlem ID</th>
-                          <th className="py-3 px-4">Maskeli Üye</th>
+                          <th className="py-3 px-4">İşlem ID & Türü</th>
+                          <th className="py-3 px-4">Eklenen Bayi</th>
                           <th className="py-3 px-4">Satın Alınan Paket</th>
-                          <th className="py-3 px-4 text-right">Satış Tutarı</th>
-                          <th className="py-3 px-4 text-right">Komisyon Tutarı</th>
+                          <th className="py-3 px-4 text-right">Paket Tutarı</th>
+                          <th className="py-3 px-4 text-right">Komisyon (%40)</th>
                           <th className="py-3 px-4 text-center">Durum</th>
                           <th className="py-3 px-4 text-right">Tarih</th>
                         </tr>
@@ -2522,56 +2863,75 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                         {filteredCommissions.length === 0 ? (
                           <tr>
                             <td colSpan={7} className="py-8 text-center text-slate-500 text-xs">
-                              Henüz kriterlere uygun bir komisyon kaydı bulunmamaktadır.
+                              Henüz kriterlere uygun bir işlem kaydı bulunmamaktadır.
                             </td>
                           </tr>
                         ) : (
-                          filteredCommissions.map((c) => (
-                            <tr key={c.transactionId} className="hover:bg-slate-900/50 transition-colors">
-                              <td className="py-3 px-4 font-mono font-bold text-slate-200">
-                                {c.transactionId}
-                              </td>
-                              <td className="py-3 px-4">
-                                <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono text-[11px]">
-                                  {c.userId}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 font-medium text-slate-200">
-                                {c.packageName}
-                              </td>
-                              <td className="py-3 px-4 text-right font-mono font-semibold text-slate-300">
-                                {(c.amount || 0).toLocaleString('tr-TR')} $
-                              </td>
-                              <td className="py-3 px-4 text-right font-mono font-bold text-emerald-400">
-                                +{(c.commissionAmount || 0).toLocaleString('tr-TR')} $
-                              </td>
-                              <td className="py-3 px-4 text-center">
-                                {c.status === 'paid' && (
-                                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
-                                    ✓ Ödendi
+                          filteredCommissions.map((c) => {
+                            const rateDisplay = c.commissionRate || c.rate || DEALER_REFERRAL_COMMISSION_RATE;
+                            return (
+                              <tr key={c.transactionId} className="hover:bg-slate-900/50 transition-colors">
+                                <td className="py-3 px-4">
+                                  <div className="font-mono font-bold text-slate-200">{c.transactionId}</div>
+                                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold border bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
+                                    {c.commissionType === 'dealer_order'
+                                      ? 'Alt Bayi Paket Siparişi'
+                                      : c.commissionType === 'manual_adjustment'
+                                      ? 'Yönetici Prim Kaydı'
+                                      : 'Bayi Ekleme Kazancı'}
                                   </span>
-                                )}
-                                {c.status === 'approved' && (
-                                  <span className="px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 text-[10px] font-bold">
-                                    ● Onaylandı
+                                  {c.notes && (
+                                    <div className="text-[10px] text-slate-500 mt-0.5 max-w-[200px] truncate" title={c.notes}>
+                                      {c.notes}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4">
+                                  {c.buyerName && (
+                                    <div className="font-bold text-slate-100 text-xs">{c.buyerName}</div>
+                                  )}
+                                  <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono text-[10px]">
+                                    {c.userId}
                                   </span>
-                                )}
-                                {c.status === 'pending' && (
-                                  <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold">
-                                    ⏳ Bekliyor
-                                  </span>
-                                )}
-                                {c.status === 'rejected' && (
-                                  <span className="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold">
-                                    ✕ Reddedildi
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-3 px-4 text-right text-slate-400 text-[11px]">
-                                {new Date(c.createdAt).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
-                              </td>
-                            </tr>
-                          ))
+                                </td>
+                                <td className="py-3 px-4 font-medium text-slate-200">
+                                  {c.packageName}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono font-semibold text-slate-300">
+                                  ${(c.amount || 0).toLocaleString('tr-TR')}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono font-bold text-emerald-400">
+                                  +${(c.commissionAmount || 0).toLocaleString('tr-TR')}
+                                  <span className="block text-[10px] text-teal-400 font-semibold">%{rateDisplay}</span>
+                                </td>
+                                <td className="py-3 px-4 text-center">
+                                  {c.status === 'paid' && (
+                                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
+                                      ✓ Ödendi
+                                    </span>
+                                  )}
+                                  {c.status === 'approved' && (
+                                    <span className="px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 text-[10px] font-bold">
+                                      ● Onaylandı
+                                    </span>
+                                  )}
+                                  {c.status === 'pending' && (
+                                    <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold">
+                                      ⏳ Bekliyor
+                                    </span>
+                                  )}
+                                  {c.status === 'rejected' && (
+                                    <span className="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold">
+                                      ✕ Reddedildi
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 text-right text-slate-400 text-[11px]">
+                                  {new Date(c.createdAt).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                </td>
+                              </tr>
+                            );
+                          })
                         )}
                       </tbody>
                     </table>
@@ -2607,7 +2967,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                     <div className="px-4 py-2 rounded-2xl bg-emerald-950/90 border border-emerald-500/50 text-right shrink-0">
                       <div className="text-[10px] text-emerald-400 font-semibold">Toplam Tutar:</div>
                       <div className="text-lg font-black font-mono text-emerald-300">
-                        {invoices.reduce((acc, i) => acc + (i.grandTotal || 0), 0).toLocaleString('tr-TR')} $
+                        ${invoices.reduce((acc, i) => acc + (i.grandTotal || 0), 0).toLocaleString('tr-TR')}
                       </div>
                     </div>
                   </div>
@@ -2692,15 +3052,15 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono text-slate-300">
-                                {inv.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                                ${inv.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono text-teal-400">
-                                {inv.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                                ${inv.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono font-black text-emerald-400 text-sm">
-                                {inv.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                                ${inv.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                               </td>
 
                               <td className="py-3.5 px-4 text-center font-mono text-[11px] text-slate-400">
@@ -2869,7 +3229,7 @@ export const ResellerDashboardModal: React.FC<ResellerDashboardModalProps> = ({
                 </div>
                 <div className="text-right">
                   <div className="text-[11px] text-slate-400">Ödenecek Tutar:</div>
-                  <div className="text-xl font-black text-emerald-400 font-mono">{selectedPkgForOrder.priceText || `${selectedPkgForOrder.price} $`}</div>
+                  <div className="text-xl font-black text-emerald-400 font-mono">{selectedPkgForOrder.priceText || `$${selectedPkgForOrder.price.toLocaleString('tr-TR')}`}</div>
                 </div>
               </div>
 

@@ -14,7 +14,7 @@ import {
 import { db } from '../lib/firebase';
 import { Reseller } from './resellerManager';
 import { DealerPackageOrder } from './dealerOrderManager';
-import { ADMIN_PHONE, ADMIN_EMAILS, BANK_INFO, getActiveMemberSession } from './authManager';
+import { ADMIN_PHONE, ADMIN_EMAILS, BANK_INFO } from './authManager';
 
 export interface InvoiceItem {
   id: string;
@@ -86,7 +86,7 @@ export interface DigitalInvoice {
   subtotal: number; // KDV Hariç Matrah ($)
   kdvTotal: number; // Toplam KDV Tutarı ($)
   grandTotal: number; // KDV Dahil Genel Toplam ($)
-  grandTotalInWords: string; // YALNIZ ... ABD DOLARIDIR
+  grandTotalInWords: string; // YALNIZ ... AMERİKAN DOLARIDIR
 
   paymentMethod: 'HAVALE_EFT' | 'KREDI_KARTI' | 'CARI_HESAP' | 'DIGER';
   paymentReference?: string;
@@ -116,96 +116,7 @@ export const DEFAULT_ISSUER_INFO = {
   accountHolder: 'Abdulkadir Kan',
 };
 
-const LEGACY_INVOICES_KEY = 'aurabio_digital_invoices_v1';
-const INVOICES_KEY_PREFIX = 'aurabio_digital_invoices:';
-const PENDING_INVOICES_KEY_PREFIX = 'aurabio_digital_invoices_pending:';
-
-interface InvoiceOwner {
-  uid: string;
-  isAdmin: boolean;
-}
-
-function getInvoiceOwner(): InvoiceOwner | null {
-  const session = getActiveMemberSession();
-  if (!session) return null;
-  return {
-    uid: session.uid,
-    isAdmin: session.role === 'admin' || ADMIN_EMAILS.includes(session.email),
-  };
-}
-
-function readInvoiceList(key: string): DigitalInvoice[] {
-  try {
-    const raw = localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeInvoiceList(key: string, list: DigitalInvoice[]): void {
-  if (list.length === 0) {
-    localStorage.removeItem(key);
-    return;
-  }
-  localStorage.setItem(key, JSON.stringify(list));
-}
-
-function readPendingIds(uid: string): string[] {
-  try {
-    const raw = localStorage.getItem(PENDING_INVOICES_KEY_PREFIX + uid);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function writePendingIds(uid: string, ids: string[]): void {
-  const key = PENDING_INVOICES_KEY_PREFIX + uid;
-  if (ids.length === 0) {
-    localStorage.removeItem(key);
-    return;
-  }
-  localStorage.setItem(key, JSON.stringify(ids));
-}
-
-function markInvoicePending(uid: string, invoiceId: string): void {
-  const ids = readPendingIds(uid);
-  if (!ids.includes(invoiceId)) writePendingIds(uid, [...ids, invoiceId]);
-}
-
-function clearInvoicePending(uid: string, invoiceId: string): void {
-  writePendingIds(uid, readPendingIds(uid).filter(id => id !== invoiceId));
-}
-
-// Firestore'a henüz yazılmamış kayıtlar, dışarıdan gelen listede olmasalar bile korunur.
-function mergePendingInvoices(uid: string, list: DigitalInvoice[]): DigitalInvoice[] {
-  const pending = new Set(readPendingIds(uid));
-  if (pending.size === 0) return list;
-  const ids = new Set(list.map(inv => inv.id));
-  const extra = readInvoiceList(INVOICES_KEY_PREFIX + uid).filter(inv => pending.has(inv.id) && !ids.has(inv.id));
-  return [...list, ...extra].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-}
-
-function migrateLegacyInvoices(owner: InvoiceOwner): void {
-  const legacy = readInvoiceList(LEGACY_INVOICES_KEY);
-  if (legacy.length === 0) return;
-  const claimed = legacy.filter(inv => owner.isAdmin || inv.recipient?.uid === owner.uid);
-  if (claimed.length === 0) return;
-
-  const key = INVOICES_KEY_PREFIX + owner.uid;
-  const existing = readInvoiceList(key);
-  const existingIds = new Set(existing.map(inv => inv.id));
-  writeInvoiceList(key, [...claimed.filter(inv => !existingIds.has(inv.id)), ...existing]);
-
-  const pending = new Set(readPendingIds(owner.uid));
-  claimed.forEach(inv => pending.add(inv.id));
-  writePendingIds(owner.uid, [...pending]);
-
-  writeInvoiceList(LEGACY_INVOICES_KEY, legacy.filter(inv => !claimed.includes(inv)));
-}
+const STORAGE_INVOICES_KEY = 'aurabio_digital_invoices_v1';
 
 // Generate standard UUID v4 for ETTN
 export function generateUUID(): string {
@@ -231,7 +142,7 @@ export function numberToTurkishWords(num: number): string {
   const integerPart = Math.floor(Math.abs(num));
   const decimalPart = Math.round((Math.abs(num) - integerPart) * 100);
 
-  if (integerPart === 0 && decimalPart === 0) return 'SIFIR ABD DOLARI';
+  if (integerPart === 0 && decimalPart === 0) return 'SIFIR AMERİKAN DOLARI';
 
   function convertThreeDigits(n: number): string {
     let result = '';
@@ -276,7 +187,7 @@ export function numberToTurkishWords(num: number): string {
     words += convertThreeDigits(remainder) + ' ';
   }
 
-  words = words.trim() + ' ABD DOLARI';
+  words = words.trim() + ' AMERİKAN DOLARI';
 
   if (decimalPart > 0) {
     words += ' ' + convertThreeDigits(decimalPart) + ' SENT';
@@ -294,12 +205,10 @@ export function generateInvoiceNumber(existingCount: number = 0): string {
 
 export function getLocalDigitalInvoices(): DigitalInvoice[] {
   if (typeof window === 'undefined') return [];
-  const owner = getInvoiceOwner();
-  if (!owner) return [];
   try {
-    migrateLegacyInvoices(owner);
-    const key = INVOICES_KEY_PREFIX + owner.uid;
-    const list = readInvoiceList(key);
+    const raw = localStorage.getItem(STORAGE_INVOICES_KEY);
+    if (!raw) return [];
+    const list: DigitalInvoice[] = JSON.parse(raw);
     let changed = false;
     const migrated = list.map(inv => {
       if (!inv.issuer || !inv.issuer.companyName.includes('AKN GLOBAL') || inv.issuer.address.includes('Nurol Plaza')) {
@@ -321,7 +230,7 @@ export function getLocalDigitalInvoices(): DigitalInvoice[] {
       return inv;
     });
     if (changed) {
-      writeInvoiceList(key, migrated);
+      localStorage.setItem(STORAGE_INVOICES_KEY, JSON.stringify(migrated));
     }
     return migrated;
   } catch {
@@ -331,10 +240,8 @@ export function getLocalDigitalInvoices(): DigitalInvoice[] {
 
 export function saveLocalDigitalInvoices(invoices: DigitalInvoice[]): void {
   if (typeof window === 'undefined') return;
-  const owner = getInvoiceOwner();
-  if (!owner) return;
   try {
-    writeInvoiceList(INVOICES_KEY_PREFIX + owner.uid, mergePendingInvoices(owner.uid, invoices));
+    localStorage.setItem(STORAGE_INVOICES_KEY, JSON.stringify(invoices));
     window.dispatchEvent(new CustomEvent('aurabio_invoices_updated'));
   } catch (e) {
     console.warn('Save local digital invoices notice:', e);
@@ -342,35 +249,9 @@ export function saveLocalDigitalInvoices(invoices: DigitalInvoice[]): void {
 }
 
 /**
- * Removes synced invoices from the given user's local cache; pending ones are kept for retry.
- */
-export function pruneSyncedDigitalInvoices(uid: string): void {
-  const pending = new Set(readPendingIds(uid));
-  const key = INVOICES_KEY_PREFIX + uid;
-  writeInvoiceList(key, readInvoiceList(key).filter(inv => pending.has(inv.id)));
-}
-
-async function syncPendingDigitalInvoices(uid: string): Promise<void> {
-  const pending = readPendingIds(uid);
-  if (pending.length === 0) return;
-  const local = readInvoiceList(INVOICES_KEY_PREFIX + uid);
-  for (const inv of local) {
-    if (!pending.includes(inv.id)) continue;
-    try {
-      await setDoc(doc(db, 'digital_invoices', inv.id), inv, { merge: true });
-      clearInvoicePending(uid, inv.id);
-    } catch (err) {
-      console.debug('Pending digital invoice sync notice:', err);
-    }
-  }
-}
-
-/**
  * Fetch all digital invoices from Firestore with local fallback
  */
 export async function getAllDigitalInvoices(): Promise<DigitalInvoice[]> {
-  const owner = getInvoiceOwner();
-  if (owner) void syncPendingDigitalInvoices(owner.uid);
   try {
     const colRef = collection(db, 'digital_invoices');
     const snapshot = await getDocs(colRef);
@@ -380,9 +261,8 @@ export async function getAllDigitalInvoices(): Promise<DigitalInvoice[]> {
         list.push(docSnap.data() as DigitalInvoice);
       });
       list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      const merged = owner ? mergePendingInvoices(owner.uid, list) : list;
-      saveLocalDigitalInvoices(merged);
-      return merged;
+      saveLocalDigitalInvoices(list);
+      return list;
     }
   } catch (err) {
     console.debug('Firestore get digital invoices fallback:', err);
@@ -432,27 +312,22 @@ export async function getInvoicesForReseller(resellerIdOrEmailOrCode: string): P
  */
 export async function saveDigitalInvoice(invoice: DigitalInvoice): Promise<boolean> {
   try {
-    const owner = getInvoiceOwner();
-    if (owner) {
-      markInvoicePending(owner.uid, invoice.id);
-      const current = getLocalDigitalInvoices();
-      const index = current.findIndex(inv => inv.id === invoice.id || inv.invoiceNumber === invoice.invoiceNumber);
-
-      let updated: DigitalInvoice[];
-      if (index >= 0) {
-        updated = [...current];
-        updated[index] = invoice;
-      } else {
-        updated = [invoice, ...current];
-      }
-
-      saveLocalDigitalInvoices(updated);
+    const current = getLocalDigitalInvoices();
+    const index = current.findIndex(inv => inv.id === invoice.id || inv.invoiceNumber === invoice.invoiceNumber);
+    
+    let updated: DigitalInvoice[];
+    if (index >= 0) {
+      updated = [...current];
+      updated[index] = invoice;
+    } else {
+      updated = [invoice, ...current];
     }
+    
+    saveLocalDigitalInvoices(updated);
 
     try {
       const docRef = doc(db, 'digital_invoices', invoice.id);
       await setDoc(docRef, invoice, { merge: true });
-      if (owner) clearInvoicePending(owner.uid, invoice.id);
     } catch (fsErr) {
       console.warn('Firestore set digital invoice notice:', fsErr);
     }
@@ -470,11 +345,9 @@ export async function saveDigitalInvoice(invoice: DigitalInvoice): Promise<boole
  */
 export async function deleteDigitalInvoice(invoiceId: string): Promise<boolean> {
   try {
-    const owner = getInvoiceOwner();
-    if (owner) {
-      clearInvoicePending(owner.uid, invoiceId);
-      saveLocalDigitalInvoices(getLocalDigitalInvoices().filter(inv => inv.id !== invoiceId));
-    }
+    const current = getLocalDigitalInvoices();
+    const filtered = current.filter(inv => inv.id !== invoiceId);
+    saveLocalDigitalInvoices(filtered);
 
     try {
       const docRef = doc(db, 'digital_invoices', invoiceId);
@@ -499,7 +372,6 @@ export function subscribeToDigitalInvoices(
   resellerFilter?: string
 ): Unsubscribe {
   const cleanFilter = (resellerFilter || '').trim().toLowerCase();
-  const owner = getInvoiceOwner();
   const emitLocal = () => {
     const local = getLocalDigitalInvoices();
     onUpdate(cleanFilter ? local.filter(inv => invoiceMatchesReseller(inv, cleanFilter)) : local);
@@ -518,7 +390,7 @@ export function subscribeToDigitalInvoices(
       const unsub = onSnapshot(q, (snapshot) => {
         const list = snapshot.docs.map(docSnap => ({ ...docSnap.data(), id: docSnap.id } as DigitalInvoice));
         list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        onUpdate(owner ? mergePendingInvoices(owner.uid, list).filter(inv => invoiceMatchesReseller(inv, cleanFilter)) : list);
+        onUpdate(list);
       }, (err) => console.debug('Live reseller invoice sync notice:', err));
       return () => {
         window.removeEventListener('storage', handleLocal);
@@ -528,13 +400,11 @@ export function subscribeToDigitalInvoices(
     }
 
     // Only admin views subscribe to the complete invoice collection.
-    if (owner) void syncPendingDigitalInvoices(owner.uid);
     const unsub = onSnapshot(query(collection(db, 'digital_invoices'), limit(500)), (snapshot) => {
       const list = snapshot.docs.map(docSnap => ({ ...docSnap.data(), id: docSnap.id } as DigitalInvoice));
       list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      const merged = owner ? mergePendingInvoices(owner.uid, list) : list;
-      saveLocalDigitalInvoices(merged);
-      onUpdate(merged);
+      saveLocalDigitalInvoices(list);
+      onUpdate(list);
     }, (err) => console.debug('Live invoice sync notice:', err));
 
     return () => {
@@ -659,9 +529,9 @@ Satın almış olduğunuz bayilik paketi ve seans kredisi için oluşturulan res
 🔢 *ETTN Takip No:* ${invoice.ettn}
 📅 *Fatura Tarihi:* ${invoice.issueDate} ${invoice.issueTime}
 📦 *Hizmet / Paket:* ${invoice.items[0]?.description || invoice.packageName || 'Yetkili Bayilik Paketi'}
-📊 *Matrah (KDV Hariç):* ${invoice.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
-📈 *Hesaplanan KDV (%20):* ${invoice.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
-💰 *Genel Toplam (KDV Dahil):* ${invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+📊 *Matrah (KDV Hariç):* $${invoice.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
+📈 *Hesaplanan KDV (%20):* $${invoice.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
+💰 *Genel Toplam (KDV Dahil):* $${invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
 💳 *Ödeme Türü:* ${invoice.paymentMethod === 'HAVALE_EFT' ? 'Banka Havalesi / EFT' : 'Kredi Kartı / Diğer'}
 
 🔗 *Faturanızı Görüntülemek ve PDF Olarak İndirmek İçin:*

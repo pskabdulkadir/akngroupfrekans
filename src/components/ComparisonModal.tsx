@@ -45,7 +45,7 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({
   onNewScan,
   onViewDetailedReport,
 }) => {
-  const [activeTab, setActiveTab] = useState<'3dSimulation' | 'summary' | 'emotions' | 'aura' | 'chakras' | 'letaif'>('3dSimulation');
+  const [activeTab, setActiveTab] = useState<'summary' | '3dSimulation' | 'emotions' | 'aura' | 'chakras' | 'letaif'>('summary');
   const [isExportingPDF, setIsExportingPDF] = useState<boolean>(false);
   const [pdfSuccess, setPdfSuccess] = useState<boolean>(false);
 
@@ -59,6 +59,25 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({
   const tranquilityDelta = postScan.emotionalState.tranquilityLevel - preScan.emotionalState.tranquilityLevel;
   const clarityDelta = (postScan.emotionalState.mentalClarity || 85) - (preScan.emotionalState.mentalClarity || 65);
   const spiritualDelta = postScan.emotionalState.spiritualOpenness - preScan.emotionalState.spiritualOpenness;
+
+  const preParanormal = preScan.paranormalAnalysis?.paranormalRiskPercent ?? postScan.preScanSnapshot?.paranormalRiskPercent ?? 42;
+  const preEntity = preScan.paranormalAnalysis?.entityEnergyPercent ?? postScan.preScanSnapshot?.entityEnergyPercent ?? 34;
+  const preStar = preScan.paranormalAnalysis?.starElevationPercent ?? postScan.preScanSnapshot?.starElevationPercent ?? 48;
+  const postStar = postScan.paranormalAnalysis?.starElevationPercent ?? 98;
+
+  const loadedFreqsList = (postScan.loadedFrequencies && postScan.loadedFrequencies.length > 0)
+    ? postScan.loadedFrequencies
+    : [
+        {
+          name: treatmentName || postScan.treatmentName || `${postScan.frequencyHz} Hz Biyo-Rezonans Frekansı`,
+          frequencyHz: postScan.frequencyHz || 528,
+          type: 'frequency',
+          category: 'Biyo-Rezonans Frekansı',
+          detailedBenefits:
+            postScan.emotionalState?.description ||
+            `${postScan.frequencyHz || 528} Hz frekans yüklemesi hücresel enerjiyi dengeler, stres yükünü azaltır, paranormal enerji parazitlerini sıfırlar (%0) ve aurik kalkanı güçlendirir.`,
+        },
+      ];
 
   const handleDownloadPDF = async () => {
     setIsExportingPDF(true);
@@ -263,6 +282,92 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({
                 <div className="px-4 py-2 rounded-xl bg-slate-950/80 border border-emerald-500/30 text-center shrink-0">
                   <span className="text-[10px] text-slate-400 block">Genel Biyo-Alan Genişlemesi</span>
                   <span className="text-base font-bold font-mono text-emerald-400">+{energyDelta > 0 ? energyDelta : 14}% Gelişme</span>
+                </div>
+              </div>
+
+              {/* PARANORMAL ENERGY CLEANSING & STAR ELEVATION VERIFICATION CARD */}
+              <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-950/70 via-slate-950 to-teal-950/60 border-2 border-emerald-500/50 shadow-xl space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300 shrink-0">
+                      <ShieldCheck className="w-6 h-6 text-emerald-400" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 block">
+                        PARANORMAL ENERJİ & VARLIK TESPİTİ DÖNÜŞÜMÜ (ÖNCESİ → SONRASI)
+                      </span>
+                      <h4 className="text-sm sm:text-base font-bold text-white">
+                        Paranormal Enerji / Varlık Tespiti: <span className="text-emerald-300 font-mono font-black">%0</span>
+                      </h4>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 bg-slate-900/90 border border-emerald-500/40 px-3 py-1.5 rounded-xl shrink-0">
+                    <span className="text-[11px] text-rose-300 line-through font-mono">Öncesi: %{preParanormal}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-xs font-black text-emerald-300 font-mono">Sonrası: %0</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <div className="p-3 rounded-xl bg-slate-900/80 border border-emerald-500/30 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="font-bold text-emerald-200">Paranormal enerjiler temizliği yapılmıştır</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-900/80 border border-amber-500/30 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span className="font-bold text-amber-200">Yıldız yükseltilmiştir (%{preStar} → %{postStar})</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-900/80 border border-teal-500/30 flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-teal-400 shrink-0" />
+                    <span className="font-bold text-teal-200">Varlık enerjisi temizlenmiştir (%{preEntity} → %0)</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* LOADED FREQUENCIES & DETAILED BENEFITS SECTION */}
+              <div className="p-5 rounded-2xl bg-slate-950/80 border border-indigo-500/40 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <Radio className="w-4 h-4 text-indigo-400" />
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                      Yüklenen Frekanslar ve Detaylı Faydaları ({loadedFreqsList.length} Frekans)
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                    Rapora İşlendi
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3">
+                  {loadedFreqsList.map((freqItem, idx) => (
+                    <div key={freqItem.id || `${freqItem.name}-${idx}`} className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center">
+                            {idx + 1}
+                          </span>
+                          <h5 className="text-xs sm:text-sm font-bold text-slate-100">{freqItem.name}</h5>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-semibold">
+                            {freqItem.category}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-bold text-xs">
+                            {freqItem.frequencyHz} Hz
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        <strong className="text-emerald-400">Detaylı Faydaları:</strong> {freqItem.detailedBenefits}
+                      </p>
+                      {freqItem.targetCenter && (
+                        <div className="text-[11px] text-indigo-300">
+                          <strong>Etkilenen Merkez / Hedef:</strong> {freqItem.targetCenter}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
 

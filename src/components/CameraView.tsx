@@ -42,11 +42,12 @@ import {
   Droplets,
   Target
 } from 'lucide-react';
-import { ScanResult, TargetClassification } from '../types';
+import { ScanResult, TargetClassification, LoadedFrequencyDetail } from '../types';
 import { analyzeVideoFrame, generateDeepBioScan, DetectionStatus } from '../utils/bioEngine';
 import { soundEngine } from '../utils/soundEngine';
 import { voiceAssistant, VoiceCommandEvent } from '../utils/voiceAssistant';
 import { TreatmentSelection } from './FrequencyLoadingModal';
+import { normalizeLoadedFrequencies } from '../utils/frequencyBenefits';
 
 interface CameraViewProps {
   onScanComplete: (result: ScanResult) => void;
@@ -100,12 +101,19 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const [treatmentDuration, setTreatmentDuration] = useState<number>(30);
   const [isTreatmentRunning, setIsTreatmentRunning] = useState<boolean>(false);
   const [isTreatmentMuted, setIsTreatmentMuted] = useState<boolean>(false);
+  const [activeFreqIndex, setActiveFreqIndex] = useState<number>(0);
   const treatmentTimerRef = useRef<any>(null);
   const treatmentEndTimeRef = useRef<number>(Date.now() + 30000);
   const treatmentRemainingMsRef = useRef<number>(30000);
+  const activeFreqIndexRef = useRef<number>(0);
   const isTreatmentRunningRef = useRef<boolean>(false);
   const isScanningRef = useRef<boolean>(false);
   const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const normalizedTreatmentQueue: LoadedFrequencyDetail[] = React.useMemo(
+    () => normalizeLoadedFrequencies(activeTreatment),
+    [activeTreatment]
+  );
 
   // Handle Cancel/Stop Scan
   const handleCancelScan = useCallback(() => {
@@ -366,19 +374,30 @@ export const CameraView: React.FC<CameraViewProps> = ({
     return () => cancelAnimationFrame(animFrameId);
   }, []);
 
+  // Reset frequency index when activeTreatment changes
+  useEffect(() => {
+    setActiveFreqIndex(0);
+    activeFreqIndexRef.current = 0;
+  }, [activeTreatment]);
+
   // Handle User Clicking "Start Frequency Loading" Button
   const handleStartTreatmentSession = () => {
     if (!activeTreatment) return;
     treatmentRemainingMsRef.current = treatmentDuration * 1000;
     treatmentEndTimeRef.current = Date.now() + treatmentRemainingMsRef.current;
+    setActiveFreqIndex(0);
+    activeFreqIndexRef.current = 0;
     setIsTreatmentRunning(true);
 
+    const firstFreq = normalizedTreatmentQueue[0]?.frequencyHz || activeTreatment.frequencyHz || 528;
+    const firstName = normalizedTreatmentQueue[0]?.name || activeTreatment.name || 'Frekans Yükleme';
+
     if (!isTreatmentMuted && activeTreatment) {
-      soundEngine.playFrequency(activeTreatment.frequencyHz || 528, 0.45);
+      soundEngine.playFrequency(firstFreq, 0.45);
     }
 
     if (activeTreatment) {
-      voiceAssistant.speakFrequencyStart(activeTreatment.name || 'Frekans Yükleme', activeTreatment.frequencyHz || 528);
+      voiceAssistant.speakFrequencyStart(firstName, firstFreq);
     }
   };
 
@@ -390,13 +409,14 @@ export const CameraView: React.FC<CameraViewProps> = ({
     treatmentEndTimeRef.current = Date.now() + treatmentRemainingMsRef.current;
 
     if (isTreatmentRunning) {
+      const currentItem = normalizedTreatmentQueue[activeFreqIndexRef.current] || normalizedTreatmentQueue[0];
       if (!isTreatmentMuted && activeTreatment) {
-        soundEngine.playFrequency(activeTreatment.frequencyHz || 528, 0.45);
+        soundEngine.playFrequency(currentItem?.frequencyHz || activeTreatment.frequencyHz || 528, 0.45);
       }
     }
   };
 
-  // Handle treatment timer: Ultra-precise wall-clock countdown
+  // Handle treatment timer: Ultra-precise wall-clock countdown + Multi-frequency sequential switcher
   useEffect(() => {
     if (activeTreatment && isTreatmentRunning) {
       treatmentEndTimeRef.current = Date.now() + treatmentRemainingMsRef.current;
@@ -409,6 +429,24 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
         setTreatmentTimeLeft(curSec);
 
+        // Step sequentially through multiple selected frequencies if queue > 1
+        if (normalizedTreatmentQueue.length > 1 && treatmentDuration > 0) {
+          const totalMs = treatmentDuration * 1000;
+          const elapsedMs = Math.max(0, totalMs - remMs);
+          const nextIdx = Math.min(
+            normalizedTreatmentQueue.length - 1,
+            Math.floor((elapsedMs / totalMs) * normalizedTreatmentQueue.length)
+          );
+          if (nextIdx !== activeFreqIndexRef.current && remMs > 0) {
+            activeFreqIndexRef.current = nextIdx;
+            setActiveFreqIndex(nextIdx);
+            const nextFreqItem = normalizedTreatmentQueue[nextIdx];
+            if (!isTreatmentMuted && nextFreqItem) {
+              soundEngine.playFrequency(nextFreqItem.frequencyHz || 528, 0.45);
+            }
+          }
+        }
+
         if (remMs <= 0) {
           clearInterval(treatmentTimerRef.current);
           soundEngine.stop();
@@ -420,7 +458,10 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
           if (onCompleteTreatment) {
             setTimeout(() => {
-              onCompleteTreatment(activeTreatment || undefined);
+              onCompleteTreatment({
+                ...activeTreatment,
+                loadedFrequencies: normalizedTreatmentQueue,
+              });
             }, 300);
           }
         }
@@ -432,13 +473,14 @@ export const CameraView: React.FC<CameraViewProps> = ({
     return () => {
       if (treatmentTimerRef.current) clearInterval(treatmentTimerRef.current);
     };
-  }, [activeTreatment, isTreatmentRunning, onCompleteTreatment]);
+  }, [activeTreatment, isTreatmentRunning, onCompleteTreatment, normalizedTreatmentQueue, treatmentDuration, isTreatmentMuted]);
 
   // Toggle treatment mute
   const handleToggleTreatmentMute = () => {
     if (isTreatmentMuted) {
       if (activeTreatment && isTreatmentRunning && treatmentRemainingMsRef.current > 0) {
-        soundEngine.playFrequency(activeTreatment.frequencyHz || 528, 0.45);
+        const curItem = normalizedTreatmentQueue[activeFreqIndexRef.current] || normalizedTreatmentQueue[0];
+        soundEngine.playFrequency(curItem?.frequencyHz || activeTreatment.frequencyHz || 528, 0.45);
       }
       setIsTreatmentMuted(false);
     } else {
@@ -458,7 +500,8 @@ export const CameraView: React.FC<CameraViewProps> = ({
       if (activeTreatment && treatmentRemainingMsRef.current > 0) {
         treatmentEndTimeRef.current = Date.now() + treatmentRemainingMsRef.current;
         if (!isTreatmentMuted) {
-          soundEngine.playFrequency(activeTreatment.frequencyHz || 528, 0.45);
+          const curItem = normalizedTreatmentQueue[activeFreqIndexRef.current] || normalizedTreatmentQueue[0];
+          soundEngine.playFrequency(curItem?.frequencyHz || activeTreatment.frequencyHz || 528, 0.45);
         }
         setIsTreatmentRunning(true);
       }
@@ -569,7 +612,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const activeSecondaryColor = detectionStatus.secondaryAuraHex || '#06b6d4';
 
   return (
-    <div className="relative w-full h-[calc(100vh-4rem)] bg-slate-950 flex flex-col items-center justify-center overflow-hidden">
+    <div className="relative w-full max-w-full h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] bg-slate-950 flex flex-col items-center justify-center overflow-hidden">
       
       {/* Main Video Viewport & Overlays */}
       <div className="relative w-full h-full flex items-center justify-center bg-black overflow-hidden">
@@ -774,7 +817,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
         {/* RADIANT SUN-LIKE GLOWING AURA ORB */}
         {showSunIndicator && (
-          <div className="absolute bottom-24 right-4 z-20 pointer-events-none animate-fade-in flex flex-col items-end gap-2.5">
+          <div className="absolute bottom-24 right-2.5 sm:right-4 z-20 pointer-events-none animate-fade-in flex flex-col items-end gap-2.5 max-w-[85vw]">
             <div className="relative flex items-center justify-center p-2">
               <div 
                 className="absolute w-36 h-36 rounded-full blur-2xl opacity-65 transition-all duration-700 animate-pulse"
@@ -841,13 +884,16 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
         {/* FREQUENCY LOADING OVERLAY */}
         {activeTreatment && (
-          <div className="absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-md flex flex-col items-center justify-center p-4 animate-fade-in">
-            <div className="w-full max-w-lg p-6 sm:p-8 rounded-3xl bg-slate-900/95 border-2 border-emerald-400/80 shadow-2xl shadow-emerald-950/90 space-y-5 text-center">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-md flex flex-col items-center justify-center p-2.5 sm:p-4 overflow-y-auto animate-fade-in">
+            <div className="w-full max-w-xl p-4 sm:p-7 rounded-2xl sm:rounded-3xl bg-slate-900/95 border-2 border-emerald-400/80 shadow-2xl shadow-emerald-950/90 space-y-4 text-center max-h-[88dvh] overflow-y-auto overflow-x-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 {isTreatmentRunning ? (
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
                     <Radio className="w-3.5 h-3.5 animate-pulse text-emerald-400" />
-                    <span>CANLI FREKANS YÜKLEMESİ AKTİF</span>
+                    <span>
+                      CANLI FREKANS YÜKLEMESİ AKTİF
+                      {normalizedTreatmentQueue.length > 1 ? ` (${activeFreqIndex + 1}/${normalizedTreatmentQueue.length})` : ''}
+                    </span>
                   </div>
                 ) : (
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold">
@@ -857,6 +903,14 @@ export const CameraView: React.FC<CameraViewProps> = ({
                 )}
 
                 <div className="flex items-center gap-2">
+                  <button
+                    onClick={onOpenFrequencySelector}
+                    className="px-2.5 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/40 text-[11px] font-bold transition-colors cursor-pointer"
+                    title="Menüden Farklı veya Çoklu Frekans Seç"
+                  >
+                    Menüyü Aç
+                  </button>
+
                   <button
                     onClick={handleToggleTreatmentMute}
                     className={`p-2 rounded-xl border transition-colors ${
@@ -880,16 +934,53 @@ export const CameraView: React.FC<CameraViewProps> = ({
               </div>
 
               <div className="space-y-1">
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-100">
-                  {activeTreatment.name}
+                <h3 className="text-xl sm:text-2xl font-black text-slate-100">
+                  {normalizedTreatmentQueue[activeFreqIndex]?.name || activeTreatment.name}
                 </h3>
                 <div className="text-sm font-bold font-mono text-emerald-400">
-                  {activeTreatment.frequencyHz || 528} Hz Solfeggio Kuantum Dalgası
+                  {normalizedTreatmentQueue[activeFreqIndex]?.frequencyHz || activeTreatment.frequencyHz || 528} Hz Solfeggio Kuantum Dalgası
                 </div>
+                {normalizedTreatmentQueue[activeFreqIndex]?.detailedBenefits && (
+                  <p className="text-[11px] text-slate-300 leading-relaxed bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 mt-2">
+                    <strong className="text-emerald-300">Fayda:</strong> {normalizedTreatmentQueue[activeFreqIndex].detailedBenefits}
+                  </p>
+                )}
               </div>
 
-              <div className="relative w-36 h-36 mx-auto flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90">
+              {normalizedTreatmentQueue.length > 1 && (
+                <div className="text-left bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-300 flex items-center justify-between">
+                    <span>Çoklu Frekans Kuyruğu ({normalizedTreatmentQueue.length} Frekans)</span>
+                    <span className="text-slate-400">Sırayla Aktarılır</span>
+                  </div>
+                  <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                    {normalizedTreatmentQueue.map((item, idx) => (
+                      <button
+                        key={item.id || `${item.name}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setActiveFreqIndex(idx);
+                          activeFreqIndexRef.current = idx;
+                          if (isTreatmentRunning && !isTreatmentMuted) {
+                            soundEngine.playFrequency(item.frequencyHz || 528, 0.45);
+                          }
+                        }}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-xl text-[11px] flex items-center justify-between gap-2 border transition-all cursor-pointer ${
+                          idx === activeFreqIndex
+                            ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-200 font-bold'
+                            : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:bg-slate-800'
+                        }`}
+                      >
+                        <span className="truncate">{idx + 1}. {item.name}</span>
+                        <span className="font-mono text-emerald-400 shrink-0">{item.frequencyHz} Hz</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="relative w-32 h-32 mx-auto flex items-center justify-center">
+                <svg className="w-full h-full -rotate-90" viewBox="0 0 144 144">
                   <circle
                     cx="72"
                     cy="72"
@@ -917,7 +1008,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
                 </svg>
 
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-3xl font-black font-mono text-slate-100">
+                  <span className="text-2xl font-black font-mono text-slate-100">
                     {isTreatmentRunning ? `${treatmentTimeLeft}s` : `${treatmentDuration}s`}
                   </span>
                   <span className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">
@@ -973,7 +1064,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-center gap-3">
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
                     <button
                       onClick={handleToggleTreatmentPause}
                       className="px-5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition-all"
@@ -986,7 +1077,13 @@ export const CameraView: React.FC<CameraViewProps> = ({
                       onClick={() => {
                         soundEngine.stop();
                         setIsTreatmentRunning(false);
-                        if (onCompleteTreatment) onCompleteTreatment(activeTreatment || undefined);
+                        if (onCompleteTreatment) {
+                          onCompleteTreatment(
+                            activeTreatment
+                              ? { ...activeTreatment, loadedFrequencies: normalizedTreatmentQueue }
+                              : undefined
+                          );
+                        }
                       }}
                       className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold shadow-lg shadow-emerald-950/60 flex items-center gap-1.5 transition-all"
                     >
@@ -1048,7 +1145,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
               </p>
             </div>
 
-            <div className="w-72 sm:w-80 space-y-1.5">
+            <div className="w-full max-w-xs sm:w-80 space-y-1.5">
               <div className="w-full bg-slate-800 h-3 rounded-full overflow-hidden border border-slate-700 p-0.5 shadow-inner">
                 <div 
                   className="bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 h-full rounded-full transition-all duration-150 shadow-md shadow-emerald-500/50"
@@ -1076,12 +1173,12 @@ export const CameraView: React.FC<CameraViewProps> = ({
       </div>
 
       {/* Bottom Control Bar */}
-      <div className="w-full bg-slate-950/95 border-t border-slate-800 p-3 sm:p-4 flex items-center justify-between gap-3 z-20">
+      <div className="w-full bg-slate-950/95 border-t border-slate-800 p-2.5 sm:p-4 flex items-center justify-between gap-2 sm:gap-3 z-20">
         
         {/* Front / Back Camera Switch Button */}
         <button
           onClick={toggleFacingMode}
-          className="px-3.5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 flex items-center gap-2 transition-all hover:border-emerald-500/50 shadow-md cursor-pointer"
+          className="p-2.5 sm:px-3.5 sm:py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 flex items-center gap-2 transition-all hover:border-emerald-500/50 shadow-md cursor-pointer shrink-0"
           title="Ön / Arka Kamera Arasında Geçiş Yap"
         >
           <SwitchCamera className="w-5 h-5 text-emerald-400" />
@@ -1094,7 +1191,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
         <button
           onClick={handleStartScan}
           disabled={isScanning || isCameraInitializing}
-          className={`flex-1 max-w-md py-3.5 px-6 rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2 shadow-xl transition-all ${
+          className={`flex-1 min-w-0 max-w-md py-3 sm:py-3.5 px-3 sm:px-6 rounded-2xl font-black text-xs sm:text-base flex items-center justify-center gap-1.5 sm:gap-2 shadow-xl transition-all leading-tight ${
             isCameraInitializing || isScanning
               ? 'bg-slate-900/90 text-slate-400 border border-slate-800 cursor-not-allowed opacity-80 shadow-lg'
               : detectionStatus.isHumanDetected
@@ -1104,23 +1201,23 @@ export const CameraView: React.FC<CameraViewProps> = ({
         >
           {isCameraInitializing ? (
             <>
-              <RefreshCw className="w-5 h-5 animate-spin text-cyan-400" />
-              <span>KAMERA HAZIRLANIYOR...</span>
+              <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5 animate-spin text-cyan-400 shrink-0" />
+              <span className="truncate">KAMERA HAZIRLANIYOR...</span>
             </>
           ) : isScanning ? (
             <>
-              <RefreshCw className="w-5 h-5 animate-spin text-emerald-400" />
-              <span>BİYO-AURA TARAMASI SÜRÜYOR (%{scanProgress})</span>
+              <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5 animate-spin text-emerald-400 shrink-0" />
+              <span className="truncate">TARANIYOR (%{scanProgress})</span>
             </>
           ) : detectionStatus.isHumanDetected ? (
             <>
-              <UserCheck className="w-5 h-5 text-slate-950" />
-              <span>15 SN BİYO-AURA TARAMASINI BAŞLAT</span>
+              <UserCheck className="w-4 h-4 sm:w-5 sm:h-5 text-slate-950 shrink-0" />
+              <span className="truncate">15 SN TARAMAYI BAŞLAT</span>
             </>
           ) : (
             <>
-              <AlertCircle className="w-5 h-5 text-amber-400 animate-pulse" />
-              <span>KADRAJDA İNSAN BEKLENİYOR</span>
+              <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 animate-pulse shrink-0" />
+              <span className="truncate">İNSAN BEKLENİYOR</span>
             </>
           )}
         </button>
@@ -1128,7 +1225,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
         {/* Sun Indicator Toggle Button */}
         <button
           onClick={() => setShowSunIndicator((prev) => !prev)}
-          className={`p-3 rounded-2xl border transition-colors cursor-pointer ${
+          className={`p-2.5 sm:p-3 rounded-2xl border transition-colors cursor-pointer shrink-0 ${
             showSunIndicator 
               ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40' 
               : 'bg-slate-900 text-slate-500 border-slate-800'

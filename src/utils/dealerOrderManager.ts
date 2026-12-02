@@ -147,7 +147,7 @@ export async function requestDealerPackagePurchase(
       packageName: pkg.name,
       scanCredits: pkg.scanCredits,
       price: pkg.price,
-      priceText: pkg.priceText || `${pkg.price.toLocaleString('tr-TR')} $`,
+      priceText: pkg.priceText || `$${pkg.price.toLocaleString('tr-TR')}`,
       status: 'pending',
       paymentMethod: 'bank_transfer',
       paymentReference: paymentReference || '',
@@ -249,7 +249,7 @@ export async function adminApproveDealerPackageOrder(
         email: order.resellerEmail || '',
         phone: order.resellerPhone || '',
         referralCode: newReferralCode,
-        commissionRate: 20,
+        commissionRate: 40,
         creditsBalance: order.scanCredits,
         dealerPackageId: order.packageId,
         bankInfo: {
@@ -298,7 +298,11 @@ export async function adminApproveDealerPackageOrder(
       user.dealerPackageId = order.packageId;
       user.role = 'dealer';
       user.dealerStatus = 'approved';
+      user.isApproved = true;
       user.isAllowed = true;
+      user.paymentStatus = 'PAID';
+      user.cart = [];
+      user.initialPackageCredited = true;
       if (user.dealerDetails) {
         user.dealerDetails.creditsBalance = finalCredits;
         user.dealerDetails.companyName = order.resellerName || user.dealerDetails.companyName;
@@ -318,7 +322,11 @@ export async function adminApproveDealerPackageOrder(
           dealerPackageId: order.packageId,
           role: 'dealer',
           dealerStatus: 'approved',
+          isApproved: true,
           isAllowed: true,
+          paymentStatus: 'PAID',
+          cart: [],
+          initialPackageCredited: true,
           updatedAt: new Date().toISOString()
         }, { merge: true });
       } catch (e) {
@@ -349,15 +357,46 @@ export async function adminApproveDealerPackageOrder(
       console.debug('Auto invoice generation notice:', invErr);
     }
 
+    // 5. Credit %40 Dealer-Adds-Dealer Commission to sponsor reseller (if applicable)
+    let sponsorCommissionNotice = '';
+    try {
+      const buyerReseller = rIdx >= 0 ? resellers[rIdx] : undefined;
+      const sponsorId = buyerReseller?.sponsorResellerId || user?.resellerId || '';
+      const sponsorCode = buyerReseller?.referredByCode || user?.referredByCode || '';
+      if ((sponsorId || sponsorCode) && order.price > 0) {
+        const { recordDealerReferralCommission } = await import('./resellerManager');
+        const comm = await recordDealerReferralCommission({
+          buyerUid: buyerReseller?.uid || user?.uid || order.resellerId,
+          buyerName: order.resellerName || user?.fullName || 'Yetkili Bayi',
+          buyerEmail: order.resellerEmail || user?.email || '',
+          buyerPackageId: order.packageId,
+          packageName: order.packageName,
+          amount: order.price,
+          orderId: order.id,
+          sponsorResellerId: sponsorId,
+          referredByCode: sponsorCode,
+          status: 'approved',
+          commissionType: 'dealer_order',
+          notes: `Bayi Paket Siparişi (%${40}) Komisyonu — ${order.resellerName} (#${order.id})`,
+        });
+        if (comm) {
+          sponsorCommissionNotice = ` Üst bayiye +$${comm.commissionAmount.toLocaleString('tr-TR')} (%${comm.commissionRate}) komisyon işlendi.`;
+        }
+      }
+    } catch (commErr) {
+      console.debug('Dealer order sponsor commission notice:', commErr);
+    }
+
     // Broadcast globally
     window.dispatchEvent(new CustomEvent('aurabio_reseller_session_updated'));
     window.dispatchEvent(new CustomEvent('aurabio_dealer_orders_updated'));
     window.dispatchEvent(new CustomEvent('aurabio_resellers_updated'));
+    window.dispatchEvent(new CustomEvent('aurabio_commissions_updated'));
     window.dispatchEvent(new CustomEvent('aurabio_invoices_updated'));
 
     return {
       success: true,
-      message: `Sipariş onaylandı! ${order.resellerName} bayisine +${order.scanCredits} seans kredisi başarıyla yüklendi. (Yeni Kredi Bakiyesi: ${updatedCredits})`,
+      message: `Sipariş onaylandı! ${order.resellerName} bayisine +${order.scanCredits} seans kredisi yüklendi. (Yeni Kredi Bakiyesi: ${updatedCredits})${sponsorCommissionNotice}`,
       newTotalCredits: updatedCredits
     };
   } catch (err: any) {

@@ -135,7 +135,7 @@ export const tr = {
   'pres.earningsHeading': 'Bayilik Ekosistemi ile Ne Kazanırsınız?',
   'pres.earningsP1': 'AuraBio bayilik sistemi, holistik tıp merkezleri, bio-enerji uzmanları, diyetisyenler, güzellik merkezleri ve girişimciler için yüksek karlı ve sürdürülebilir bir gelir modeli sunar.',
   'pres.earnSource1Title': '1. Danışan Seans Ücretleri (Doğrudan Gelir)',
-  'pres.earnSource1Desc': 'Kliniğinizde veya online ortamda danışanlarınıza aura taraması ve frekans dengeleme seansı uygulayarak seans başı 1.500 $ - 3.500 $ gelir elde edin.',
+  'pres.earnSource1Desc': 'Kliniğinizde veya online ortamda danışanlarınıza aura taraması ve frekans dengeleme seansı uygulayarak seans başı $50 - $150 gelir elde edin.',
   'pres.earnSource2Title': '2. Alt Bayi & Üye Komisyonları (%20 - %35)',
   'pres.earnSource2Desc': 'Referans linkinizle kaydolan her yeni üyenin ve alt bayinin satın aldığı paketlerden anında nakit komisyon kazanın.',
   'pres.earnSource3Title': '3. Pasif Yenileme Geliri',

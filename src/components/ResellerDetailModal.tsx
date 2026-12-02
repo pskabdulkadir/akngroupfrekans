@@ -55,7 +55,8 @@ import {
   generateBusinessCardLink,
   generateBulkMarketingMessage,
   generateWhatsAppShareUrl,
-  generateTelegramShareUrl
+  generateTelegramShareUrl,
+  getDealerPackages
 } from '../utils/resellerManager';
 import { 
   DealerPackageOrder, 
@@ -99,7 +100,7 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
 
   // Quick Action Forms State
   const [creditAmountInput, setCreditAmountInput] = useState<string>('30');
-  const [editCommissionRate, setEditCommissionRate] = useState<number>(reseller.commissionRate || 20);
+  const [editCommissionRate, setEditCommissionRate] = useState<number>(reseller.commissionRate || 40);
   const [notesInput, setNotesInput] = useState<string>(reseller.notes || '');
   const [bankNameInput, setBankNameInput] = useState<string>(reseller.bankInfo?.bankName || '');
   const [accountHolderInput, setAccountHolderInput] = useState<string>(reseller.bankInfo?.accountHolder || reseller.resellerName);
@@ -144,7 +145,7 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
 
   useEffect(() => {
     setCurrentReseller(reseller);
-    setEditCommissionRate(reseller.commissionRate || 20);
+    setEditCommissionRate(reseller.commissionRate || 40);
     setNotesInput(reseller.notes || '');
     setBankNameInput(reseller.bankInfo?.bankName || '');
     setAccountHolderInput(reseller.bankInfo?.accountHolder || reseller.resellerName);
@@ -248,7 +249,7 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
     try {
       const updated: Reseller = {
         ...currentReseller,
-        commissionRate: Number(editCommissionRate) || 20,
+        commissionRate: Number(editCommissionRate) || 40,
         notes: notesInput.trim(),
         bankInfo: {
           bankName: bankNameInput.trim(),
@@ -324,7 +325,7 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
   )}`;
 
   // Calculated Financial Metrics
-  const calculatedCredits = currentReseller.creditsBalance !== undefined ? currentReseller.creditsBalance : 100;
+  const calculatedCredits = currentReseller.creditsBalance !== undefined ? currentReseller.creditsBalance : 0;
   const totalSales = currentReseller.totalSalesAmount || 0;
   const totalCommission = currentReseller.totalEarnings || 0;
   const paidCommission = currentReseller.paidEarnings || 0;
@@ -338,8 +339,8 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
   const fullMarketingText = generateBulkMarketingMessage(currentReseller.referralCode, currentReseller.resellerName, currentReseller.phone);
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-5 bg-slate-950/90 backdrop-blur-md overflow-y-auto animate-fade-in">
-      <div className="relative w-full max-w-5xl bg-slate-900 border-2 border-emerald-500/60 rounded-3xl p-5 sm:p-7 shadow-2xl shadow-emerald-950/90 space-y-6 my-auto max-h-[94vh] overflow-y-auto">
+    <div className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/90 backdrop-blur-md overflow-y-auto overflow-x-hidden animate-fade-in">
+      <div className="relative w-full max-w-5xl bg-slate-900 border-2 border-emerald-500/60 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-2xl shadow-emerald-950/90 space-y-5 my-auto max-h-[92dvh] overflow-y-auto overflow-x-hidden">
         
         {/* Success Alert Banner */}
         {actionSuccessMsg && (
@@ -394,10 +395,10 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
 
                 {/* Package Badge */}
                 <span className="px-2.5 py-1 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/30 text-[11px] font-bold">
-                  {currentReseller.dealerPackageId === 'diamond-dealer' ? '💎 Elmas Master Bayi' :
-                   currentReseller.dealerPackageId === 'gold-dealer' ? '🥇 Altın Bayi' :
-                   currentReseller.dealerPackageId === 'silver-dealer' ? '🥈 Gümüş Bayi' :
-                   currentReseller.dealerPackageId === 'bronze-dealer' ? '🥉 Bronz Bayi' : '⭐ Yetkili Bayi'}
+                  {(() => {
+                    const matchedPkg = getDealerPackages().find(p => p.id === currentReseller.dealerPackageId);
+                    return matchedPkg ? `💎 ${matchedPkg.name}` : '⭐ Yetkili Bayi';
+                  })()}
                 </span>
               </div>
 
@@ -551,11 +552,11 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-1">
-                <span className="text-[11px] text-slate-400 font-medium block">Komisyon Oranı</span>
+                <span className="text-[11px] text-slate-400 font-medium block">Bayi Ekleme Komisyonu</span>
                 <div className="text-xl font-black font-mono text-teal-300">
-                  %{currentReseller.commissionRate || 20}
+                  %{currentReseller.commissionRate || 40}
                 </div>
-                <span className="text-[10px] text-slate-500 block">Danışan Satış Payı</span>
+                <span className="text-[10px] text-slate-500 block">Alt Bayi Ekleme Kazancı</span>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-1">
@@ -641,6 +642,13 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
                       <span className="text-slate-400">Referans Davet Kodu:</span>
                       <span className="font-mono font-bold text-teal-300">{currentReseller.referralCode}</span>
                     </div>
+
+                    {currentReseller.referredByCode && (
+                      <div className="flex items-center justify-between border-b border-slate-900 pb-2">
+                        <span className="text-slate-400">Üst / Sponsor Bayi Kodu:</span>
+                        <span className="font-mono font-bold text-amber-300">{currentReseller.referredByCode}</span>
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between border-b border-slate-900 pb-2">
                       <span className="text-slate-400">Oluşturulma / Kayıt Tarihi:</span>
@@ -889,28 +897,28 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
                   <div className="flex items-center justify-between border-b border-slate-900 pb-2">
                     <span className="text-slate-400">Toplam Üye Satış Cirosu:</span>
                     <span className="font-mono font-bold text-slate-100 text-sm">
-                      {totalSales.toLocaleString('tr-TR')} $
+                      ${totalSales.toLocaleString('tr-TR')}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between border-b border-slate-900 pb-2">
                     <span className="text-slate-400">Toplam Hak Edilen Komisyon:</span>
                     <span className="font-mono font-bold text-teal-300 text-sm">
-                      {totalCommission.toLocaleString('tr-TR')} $
+                      ${totalCommission.toLocaleString('tr-TR')}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between border-b border-slate-900 pb-2">
                     <span className="text-slate-400">Merkezce Ödenen Komisyon:</span>
                     <span className="font-mono font-bold text-emerald-400 text-sm">
-                      {paidCommission.toLocaleString('tr-TR')} $
+                      ${paidCommission.toLocaleString('tr-TR')}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <span className="text-slate-400">Ödeme Bekleyen Bakiye:</span>
                     <span className="font-mono font-bold text-amber-400 text-base">
-                      {pendingCommission.toLocaleString('tr-TR')} $
+                      ${pendingCommission.toLocaleString('tr-TR')}
                     </span>
                   </div>
                 </div>
@@ -927,7 +935,7 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
                       min="1"
                       max="100"
                       value={editCommissionRate}
-                      onChange={(e) => setEditCommissionRate(Number(e.target.value) || 20)}
+                      onChange={(e) => setEditCommissionRate(Number(e.target.value) || 40)}
                       className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-slate-100 outline-none focus:border-teal-500"
                     />
                     <button
@@ -1105,10 +1113,8 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
         {/* TAB 4: KOMİSYON VE SATIŞ HAREKETLERİ */}
         {activeTab === 'commissions' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
-              <div className="text-xs text-slate-300">
-                Bu bayinin yönlendirdiği üyelerin paket alımlarından oluşan komisyon hak edişleri:
-              </div>
+            <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-center justify-between">
+              <span className="text-xs text-slate-300">Toplam İşlem:</span>
               <span className="px-3 py-1 rounded-xl bg-teal-500/20 text-teal-300 border border-teal-500/40 text-xs font-bold font-mono">
                 {commissions.length} İşlem
               </span>
@@ -1124,7 +1130,7 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
                         <th className="py-3 px-4">Paket</th>
                         <th className="py-3 px-4 text-right">Sipariş Tutarı</th>
                         <th className="py-3 px-4 text-center">Oran</th>
-                        <th className="py-3 px-4 text-right">Hak Edilen Komisyon</th>
+                        <th className="py-3 px-4 text-right">Tutar</th>
                         <th className="py-3 px-4 text-center">Durum</th>
                         <th className="py-3 px-4 text-right">Tarih</th>
                         <th className="py-3 px-4 text-center">Yönetici Aksiyonu</th>
@@ -1133,20 +1139,20 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
                     <tbody className="divide-y divide-slate-850">
                       {commissions.map((c) => (
                         <tr key={c.transactionId} className="hover:bg-slate-900/60 transition-colors">
-                          <td className="py-3 px-4 font-mono font-bold text-slate-200">
-                            {c.transactionId}
+                          <td className="py-3 px-4">
+                            <div className="font-mono font-bold text-slate-200">{c.transactionId}</div>
                           </td>
                           <td className="py-3 px-4 font-bold text-teal-300">
                             {c.packageName}
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-bold text-slate-200">
-                            {c.amount?.toLocaleString('tr-TR')} $
+                            ${(c.amount || 0).toLocaleString('tr-TR')}
                           </td>
                           <td className="py-3 px-4 text-center font-mono text-emerald-400 font-bold">
-                            %{c.commissionRate || c.rate || 20}
+                            %{c.commissionRate || c.rate || 40}
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-black text-emerald-400 text-sm">
-                            {c.commissionAmount?.toLocaleString('tr-TR')} $
+                            +${(c.commissionAmount || 0).toLocaleString('tr-TR')}
                           </td>
                           <td className="py-3 px-4 text-center">
                             {c.status === 'paid' && (
@@ -1257,7 +1263,7 @@ export const ResellerDetailModal: React.FC<ResellerDetailModalProps> = ({
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-bold text-emerald-400">
-                            {order.priceText || `${order.price.toLocaleString('tr-TR')} $`}
+                            {order.priceText || `$${order.price.toLocaleString('tr-TR')}`}
                           </td>
                           <td className="py-3 px-4 text-slate-300 text-[11px] max-w-xs truncate">
                             {order.paymentReference || <span className="text-slate-500 italic">Belirtilmedi</span>}

@@ -1,51 +1,43 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  Sparkles, 
-  Share2, 
-  Copy, 
-  Check, 
-  CheckCircle2, 
-  FileText, 
-  Download, 
-  TrendingUp, 
-  ShieldCheck, 
-  Coins, 
-  Briefcase, 
-  Users, 
-  Smartphone, 
-  ExternalLink, 
-  Activity, 
-  Zap, 
-  Award, 
-  ArrowRight, 
-  DollarSign, 
-  Compass, 
-  Brain, 
-  Layers, 
-  QrCode, 
-  Calculator, 
-  BookOpen, 
-  ChevronRight, 
-  Building2,
-  Percent,
+import {
+  X,
+  ArrowLeft,
+  Sparkles,
+  Share2,
+  Copy,
+  Check,
+  CheckCircle2,
+  FileText,
+  Download,
+  TrendingUp,
+  ShieldCheck,
+  Coins,
+  Briefcase,
+  Smartphone,
+  Activity,
+  Zap,
+  Award,
+  ArrowRight,
+  Compass,
+  Calculator,
+  BookOpen,
+  ChevronRight,
   Send,
-  HelpCircle,
-  Lock
+  Lock,
+  Layers,
+  ListChecks,
+  Radio,
 } from 'lucide-react';
 import { UserMember, BANK_INFO, ADMIN_PHONE } from '../utils/authManager';
-import { 
-  Reseller, 
-  DealerPackage, 
-  getDealerPackages, 
-  getActiveResellerSession, 
-  generateReferralLink, 
-  generateWhatsAppShareUrl, 
-  generateTelegramShareUrl, 
+import {
+  Reseller,
+  DealerPackage,
+  getDealerPackages,
+  getActiveResellerSession,
   getStoredReferralCode,
   setStoredReferralCode,
   getResellerByCode,
-  detectAndSaveReferralCodeFromUrl
+  detectAndSaveReferralCodeFromUrl,
 } from '../utils/resellerManager';
 import { downloadTechnicalReportWord, downloadTechnicalReportPDF } from '../utils/technicalReportExport';
 
@@ -57,6 +49,58 @@ interface BusinessPresentationModalProps {
   onOpenResellerModal?: (tab?: 'overview' | 'packages' | 'share') => void;
 }
 
+type PresentationSection =
+  | 'what_it_is'
+  | 'earnings'
+  | 'how_to_use'
+  | 'simulator'
+  | 'packages'
+  | 'share';
+
+const SECTION_ITEMS: {
+  id: PresentationSection;
+  title: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  {
+    id: 'what_it_is',
+    title: '1. Platform & Güncel Özellikler',
+    subtitle: 'AKN Global Group • akngroupfrekans teknolojisi',
+    icon: Sparkles,
+  },
+  {
+    id: 'earnings',
+    title: '2. Şeffaf Seans Gelir Modeli',
+    subtitle: '1,00 $ / Seans birim maliyetli kazanç yapısı',
+    icon: TrendingUp,
+  },
+  {
+    id: 'how_to_use',
+    title: '3. Seans & Raporlama Akışı',
+    subtitle: 'Çoklu frekans yükleme ve %0 paranormal arınma raporu',
+    icon: ListChecks,
+  },
+  {
+    id: 'simulator',
+    title: '4. Gelir Hesaplama Simülatörü',
+    subtitle: 'Aylık ve yıllık seans kâr projeksiyonu',
+    icon: Calculator,
+  },
+  {
+    id: 'packages',
+    title: '5. Tüm Kredi Paketleri (14 Paket)',
+    subtitle: '101 — 6.031 Seans arası tüm USD paketler',
+    icon: Coins,
+  },
+  {
+    id: 'share',
+    title: '6. Paylaşım Linki & Bayi Başvurusu',
+    subtitle: 'Referanslı link paylaşımı, PDF/Word rapor ve kayıt',
+    icon: Share2,
+  },
+];
+
 export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps> = ({
   isOpen,
   onClose,
@@ -64,29 +108,30 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
   onOpenAuthModal,
   onOpenResellerModal,
 }) => {
-  const [activeSection, setActiveSection] = useState<'what_it_is' | 'earnings' | 'how_to_use' | 'simulator' | 'packages' | 'share'>('what_it_is');
+  const [activeSection, setActiveSection] = useState<PresentationSection>('what_it_is');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
   const [activeReseller, setActiveReseller] = useState<Reseller | null>(() => getActiveResellerSession());
   const [referredDealerInfo, setReferredDealerInfo] = useState<Reseller | null>(null);
   const [dealerPackages, setDealerPackages] = useState<DealerPackage[]>(() => getDealerPackages());
 
-  // Interactive Earnings Calculator State
+  // Interactive Session Earnings Calculator State (clean per-session economics)
   const [calcClientsPerMonth, setCalcClientsPerMonth] = useState<number>(30);
-  const [calcPricePerSession, setCalcPricePerSession] = useState<number>(1500);
-  const [calcReferredMembers, setCalcReferredMembers] = useState<number>(5);
-  const [calcAvgPackagePrice, setCalcAvgPackagePrice] = useState<number>(10000);
-  const [calcCommissionRate, setCalcCommissionRate] = useState<number>(20);
+  const [calcPricePerSession, setCalcPricePerSession] = useState<number>(50);
+  const [calcSelectedPkgPrice, setCalcSelectedPkgPrice] = useState<number>(603);
 
-  // Active Referral Code Determination
-  const activeReferralCode = activeReseller?.referralCode 
-    || currentUser?.dealerDetails?.referralCode 
-    || currentUser?.referredByCode 
-    || detectAndSaveReferralCodeFromUrl()
-    || getStoredReferralCode() 
-    || '';
+  const activeReferralCode =
+    activeReseller?.referralCode ||
+    currentUser?.dealerDetails?.referralCode ||
+    currentUser?.referredByCode ||
+    detectAndSaveReferralCodeFromUrl() ||
+    getStoredReferralCode() ||
+    '';
 
-  const isUserDealer = currentUser?.role === 'dealer' || currentUser?.dealerStatus === 'approved' || Boolean(activeReseller);
+  const isUserDealer =
+    currentUser?.role === 'dealer' ||
+    currentUser?.dealerStatus === 'approved' ||
+    Boolean(activeReseller);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -97,7 +142,6 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
     }
     setDealerPackages(getDealerPackages());
 
-    // Resolve referring dealer from URL / storage if not active reseller
     const resolveDealer = async () => {
       const code = activeReferralCode || detectAndSaveReferralCodeFromUrl() || getStoredReferralCode();
       if (code) {
@@ -113,903 +157,711 @@ export const BusinessPresentationModal: React.FC<BusinessPresentationModalProps>
 
   if (!isOpen) return null;
 
-  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://akngroupfrekans.web.app';
-  const fullShareUrl = `${currentOrigin}/?ref=${encodeURIComponent(activeReferralCode)}&view=presentation`;
-  const registerShareUrl = `${currentOrigin}/?ref=${encodeURIComponent(activeReferralCode)}#register`;
+  const currentOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://akngroupfrekans.web.app';
+  const fullShareUrl = activeReferralCode
+    ? `${currentOrigin}/?ref=${encodeURIComponent(activeReferralCode)}&view=presentation`
+    : `${currentOrigin}/?view=presentation`;
+  const registerShareUrl = activeReferralCode
+    ? `${currentOrigin}/?ref=${encodeURIComponent(activeReferralCode)}#register`
+    : `${currentOrigin}/#register`;
 
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(fullShareUrl);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2500);
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(fullShareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    }
   };
 
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(activeReferralCode);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2500);
+    if (activeReferralCode && navigator.clipboard) {
+      navigator.clipboard.writeText(activeReferralCode);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2500);
+    }
   };
 
-  // WhatsApp Share Message
   const waShareText = encodeURIComponent(
-    `🌟 AuraBio Kuantum Biyo-Rezonans & Frekans Teknolojisi - Dijital İş Sunum Raporu\n\n` +
-    `İnsan enerji alanlarının optik spektrum ile taranması, 7 çakra ve 5 letaif frekans dengelemesi sunan yeni nesil holistik sağlık & bayilik ekosistemi.\n\n` +
-    `📊 Dijital Kataloğu & İş Sunumunu İnceleyin:\n${fullShareUrl}\n\n` +
-    `🎁 Özel Referans Kodu: ${activeReferralCode}\n\n` +
-    `Hemen kayıt olarak kuantum frekans protokollerine ve bayilik avantajlarına anında erişin.`
+    `AKN Global Group • akngroupfrekans Dijital İş Sunum Kataloğu\n\n` +
+      `Canlı biyo-rezonans analizi, çoklu frekans yükleme, paranormal enerji temizliği doğrulaması ve 1,00 $ / Seans maliyetli kredi paketlerini inceleyin:\n` +
+      `${fullShareUrl}` +
+      (activeReferralCode ? `\n\nDavet Kodu: ${activeReferralCode}` : '')
   );
   const waShareLink = `https://wa.me/?text=${waShareText}`;
+  const tgShareLink = `https://t.me/share/url?url=${encodeURIComponent(fullShareUrl)}&text=${encodeURIComponent(
+    'AKN Global Group - akngroupfrekans İş Sunum Kataloğu'
+  )}`;
 
-  // Telegram Share Link
-  const tgShareLink = `https://t.me/share/url?url=${encodeURIComponent(fullShareUrl)}&text=${encodeURIComponent('AuraBio Frekans Dijital İş Sunumu & Bayilik Raporu')}`;
-
-  // Earnings calculations
-  const unitSessionCost = 145; // average cost from silver package
+  // Clean session profit calculation
+  const unitSessionCost = 1; // 1,00 $ / Seans
   const monthlySessionRevenue = calcClientsPerMonth * calcPricePerSession;
   const monthlySessionCost = calcClientsPerMonth * unitSessionCost;
   const monthlySessionProfit = monthlySessionRevenue - monthlySessionCost;
-  const monthlyReferralCommission = (calcReferredMembers * calcAvgPackagePrice * calcCommissionRate) / 100;
-  const totalMonthlyEarnings = monthlySessionProfit + monthlyReferralCommission;
-  const yearlyProjectedEarnings = totalMonthlyEarnings * 12;
+  const yearlyProjectedEarnings = monthlySessionProfit * 12;
+  const selectedSimPkg =
+    dealerPackages.find((p) => p.price === calcSelectedPkgPrice) || dealerPackages[5] || dealerPackages[0];
+  const breakEvenSessions = selectedSimPkg
+    ? Math.max(1, Math.ceil(selectedSimPkg.price / Math.max(1, calcPricePerSession)))
+    : 12;
 
   return (
-    <div className="fixed inset-0 z-[100] bg-white overflow-hidden animate-in fade-in duration-200">
-      <div className="relative w-full h-full bg-white flex flex-col">
-        
-        {/* Top Header Bar */}
-        <div className="px-5 py-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500/25 to-teal-500/25 border border-emerald-500/40 flex items-center justify-center text-emerald-300 shadow-inner">
-              <BookOpen className="w-6 h-6" />
-            </div>
-            <div>
+    <div className="fixed inset-0 z-[70] w-screen h-[100dvh] bg-white text-slate-900 overflow-y-auto overflow-x-hidden flex flex-col">
+      {/* Sticky Crisp White Top Bar */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-emerald-100 shadow-xs shrink-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Geri Dön</span>
+            </button>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-extrabold text-[11px] border border-emerald-500/30 tracking-wider">
-                  AuraBio Frekans
+                <h1 className="text-sm sm:text-lg font-black text-slate-900 truncate">
+                  AKN Global Group • İş Sunum Kataloğu
+                </h1>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider shrink-0">
+                  akngroupfrekans
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 font-bold text-[10px] border border-indigo-500/40">
-                  Resmi İş Sunumu & Dijital Katalog
-                </span>
-                {activeReferralCode && (
-                  <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold border border-amber-500/30">
-                    Ref: {activeReferralCode}
-                  </span>
-                )}
               </div>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
-                Kuantum Biyo-Rezonans & Dijital Gelir Ortaklığı Sunumu
-              </h2>
+              <p className="text-[11px] sm:text-xs text-slate-500 truncate">
+                Tam Sayfa Kurumsal Sunum, Çoklu Frekans Teknolojisi ve Kredi Paketleri Kataloğu
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={handleCopyLink}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all cursor-pointer"
-              title="Sunum Linkini Kopyala"
+              className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
             >
-              {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-emerald-400" />}
-              <span>{copiedLink ? 'Kopyalandı' : 'Linki Kopyala'}</span>
+              {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+              <span>{copiedLink ? 'Link Kopyalandı' : 'Sunum Linkini Paylaş'}</span>
             </button>
 
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 border border-slate-200 transition-colors cursor-pointer"
               title="Kapat"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
+      </header>
 
-        <div className="flex-1 flex flex-col md:flex-row min-h-0 bg-white">
-        {/* Navigation Menu (list) */}
-        <div className="p-3 md:p-4 bg-slate-900 md:w-72 shrink-0 flex flex-col gap-2 overflow-y-auto max-h-56 md:max-h-none text-xs font-bold [&>button]:w-full [&>button]:justify-start [&>button]:text-left">
-          <button
-            onClick={() => setActiveSection('what_it_is')}
-            className={`px-3.5 py-2 rounded-xl transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              activeSection === 'what_it_is'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-850'
-            }`}
-          >
-            <Activity className="w-4 h-4 text-emerald-400" />
-            <span>1. Ne İşe Yarar?</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSection('earnings')}
-            className={`px-3.5 py-2 rounded-xl transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              activeSection === 'earnings'
-                ? 'bg-gradient-to-r from-amber-500/20 to-orange-500/20 text-amber-200 border border-amber-500/40 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-850'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4 text-amber-400" />
-            <span>2. Ne Kazandırır? (Gelir Modeli)</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSection('how_to_use')}
-            className={`px-3.5 py-2 rounded-xl transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              activeSection === 'how_to_use'
-                ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-850'
-            }`}
-          >
-            <Compass className="w-4 h-4 text-teal-400" />
-            <span>3. Nasıl Kullanılır? (Adım Adım)</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSection('simulator')}
-            className={`px-3.5 py-2 rounded-xl transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              activeSection === 'simulator'
-                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-850'
-            }`}
-          >
-            <Calculator className="w-4 h-4 text-indigo-400" />
-            <span>4. Gelir Simülatörü</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSection('packages')}
-            className={`px-3.5 py-2 rounded-xl transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              activeSection === 'packages'
-                ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-850'
-            }`}
-          >
-            <Coins className="w-4 h-4 text-purple-400" />
-            <span>5. Bayi Paketleri</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSection('share')}
-            className={`px-3.5 py-2 rounded-xl transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              activeSection === 'share'
-                ? 'bg-emerald-600 text-white shadow-md'
-                : 'text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 hover:bg-emerald-900/60'
-            }`}
-          >
-            <Share2 className="w-4 h-4" />
-            <span>6. Özel Referanslı Paylaş</span>
-          </button>
-        </div>
-
-        {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-7 space-y-6 bg-white">
-
-          {/* SİZİ DAVET EDEN YETKİLİ BAYİ KARTI (REFERRAL SHOWCASE BANNER) */}
-          {referredDealerInfo && (
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/90 via-slate-950 to-indigo-950/90 border border-emerald-500/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg shadow-emerald-950/40 animate-fade-in">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0 shadow-inner">
-                  <Building2 className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] uppercase tracking-wider font-extrabold text-emerald-400">
-                      Sizi Davet Eden Yetkili Bayimiz
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold border border-emerald-500/40">
-                      Ref: {referredDealerInfo.referralCode}
-                    </span>
-                  </div>
-                  <div className="text-sm sm:text-base font-black text-slate-100 flex items-center gap-2 mt-0.5">
-                    <span>{referredDealerInfo.resellerName}</span>
-                    <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-900/60 px-2 py-0.5 rounded border border-emerald-500/30">
-                      Yetkili AKN Bayisi ✓
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-300 mt-0.5">
-                    Bu sunum üzerinden açacağınız üyelik veya bayi kaydı doğrudan bu bayiye bağlanacaktır.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                {referredDealerInfo.phone && (
-                  <a
-                    href={`https://wa.me/${referredDealerInfo.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Merhaba ${referredDealerInfo.resellerName}, paylaştığınız AuraBio Frekans İş Sunumunu ve Kataloğunu inceliyorum. Sistem ve seanslar hakkında bilgi alabilir miyim?`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950"
-                  >
-                    <Smartphone className="w-4 h-4" />
-                    <span>Bayiye Danış</span>
-                  </a>
+      {/* Referring Dealer Info Strip (if present) */}
+      {(referredDealerInfo || activeReferralCode) && (
+        <div className="bg-emerald-50 border-b border-emerald-200/80">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-emerald-900">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                Yetkili Bayi Sunumu:{' '}
+                <strong className="font-bold">
+                  {referredDealerInfo?.resellerName || 'AKN Global Group Yetkili Bayi'}
+                </strong>
+                {activeReferralCode && (
+                  <span className="ml-2 font-mono text-[11px] px-2 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800">
+                    Kod: {activeReferralCode}
+                  </span>
                 )}
-
-                <button
-                  onClick={() => {
-                    setStoredReferralCode(referredDealerInfo.referralCode);
-                    onClose();
-                    if (onOpenAuthModal) onOpenAuthModal('register');
-                  }}
-                  className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 text-white text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-indigo-950"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Bu Bayiyle Kaydol</span>
-                </button>
-              </div>
+              </span>
             </div>
-          )}
+            {!currentUser && onOpenAuthModal && (
+              <button
+                type="button"
+                onClick={() => onOpenAuthModal('dealer')}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition-colors cursor-pointer"
+              >
+                Bu Referansla Bayi Başvurusu Yap
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-          {/* SECTION 1: NE İŞE YARAR? (BİYOREZONANS VE FREKANS TEKNOLOJİSİ) */}
-          {activeSection === 'what_it_is' && (
-            <div className="space-y-6 animate-fade-in">
-              
-              {/* Hero Banner */}
-              <div className="p-6 rounded-3xl bg-gradient-to-br from-emerald-950/70 via-slate-900 to-teal-950/60 border border-emerald-500/40 shadow-xl space-y-3">
-                <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Kuantum Biyo-Rezonans & Canlı Spektrometre Mimarisi</span>
-                </div>
-                <h3 className="text-xl sm:text-2xl font-black text-white leading-tight">
-                  İnsan Enerji Alanlarını Tarayan, Teşhis Eden ve Dengeleyen Bütüncül Frekans Ekosistemi
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-3xl">
-                  AuraBio Frekans; optik sensörler, ses frekans analizörleri ve biyometrik nabız sensörleriyle insan bedeninin biyolojik ve enerjetik rezonansını canlı olarak ölçer. 302+ kadim şifa frekansı, 99 Esma-ül Hüsna, kutsal geometri mandalaları ve çakra akort osilatörleri ile zihinsel, ruhsal ve fiziksel zindelik sağlar.
-                </p>
+      {/* Main Content Container: List Navigation Buttons + Content */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 items-start">
+          {/* LEFT COLUMN: LIST-STYLE VERTICAL NAVIGATION BUTTONS */}
+          <aside className="lg:col-span-4 space-y-3 lg:sticky lg:top-24">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div className="flex items-center justify-between px-1 pb-1">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
+                  Katalog Bölümleri (Liste)
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">6 Bölüm</span>
               </div>
 
-              {/* 4 Key Pillar Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
-                <div className="p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5 hover:border-emerald-500/40 transition-all">
-                  <div className="flex items-center gap-2.5 text-emerald-400 font-bold text-sm">
-                    <div className="p-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40">
-                      <Activity className="w-4 h-4" />
-                    </div>
-                    <span>1. Canlı Optik Aura & Çakra Taraması</span>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Kamera üzerinden foton ve elektromanyetik renk tayfı analiziyle 7 ana çakra (Kök, Sakral, Solar, Kalp, Boğaz, Alın, Tepe) ve 5 kalp letaifinin enerjetik blokajlarını anlık olarak haritalandırır.
-                  </p>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5 hover:border-teal-500/40 transition-all">
-                  <div className="flex items-center gap-2.5 text-teal-300 font-bold text-sm">
-                    <div className="p-2 rounded-xl bg-teal-500/20 border border-teal-500/40">
-                      <Zap className="w-4 h-4" />
-                    </div>
-                    <span>2. 302+ Kadim Şifa & Biyo-Akustik Rezonans</span>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Sufi makamları, Ayurveda dosha dengeleri, Geleneksel Çin Tıbbı meridyenleri, Solfejyo frekansları (432Hz, 528Hz DNA onarımı, 852Hz sezgi) ve Şifa Ayetleri doğrudan ses dalgaları halinde iletilir.
-                  </p>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5 hover:border-indigo-500/40 transition-all">
-                  <div className="flex items-center gap-2.5 text-indigo-300 font-bold text-sm">
-                    <div className="p-2 rounded-xl bg-indigo-500/20 border border-indigo-500/40">
-                      <Brain className="w-4 h-4" />
-                    </div>
-                    <span>3. Biyo-Ritim & Circadian Senkronizasyon</span>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    24 saatlik biyolojik organ saati, kortizol/melatonin hormon ritimleri ve güneşin açısal konumuna göre organların en aktif olduğu saatlerde özel frekans yüklemesi gerçekleştirilir.
-                  </p>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5 hover:border-amber-500/40 transition-all">
-                  <div className="flex items-center gap-2.5 text-amber-300 font-bold text-sm">
-                    <div className="p-2 rounded-xl bg-amber-500/20 border border-amber-500/40">
-                      <ShieldCheck className="w-4 h-4" />
-                    </div>
-                    <span>4. Kapsamlı Öncesi/Sonrası Raporlama</span>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Seans öncesi ve seans sonrası çakra uyum oranları, aura hacmi ve organ frekans değişimleri grafiksel olarak karşılaştırılır; tek tıkla resmi PDF ve Word raporu olarak danışana sunulur.
-                  </p>
-                </div>
-
-              </div>
-
-              {/* Action Funnel */}
-              <div className="p-5 rounded-2xl bg-gradient-to-r from-emerald-950/50 to-slate-900 border border-emerald-500/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div>
-                  <h4 className="text-sm font-bold text-slate-100">Sistemi Canlı Olarak Deneyimleyin</h4>
-                  <p className="text-xs text-slate-400">Üyelik veya bayilik hesabınızı oluşturarak hemen tarama ve frekans protokollerini başlatabilirsiniz.</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={() => {
-                      onClose();
-                      if (onOpenAuthModal) onOpenAuthModal('register');
-                    }}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-lg shadow-emerald-950 cursor-pointer flex items-center gap-1.5"
-                  >
-                    <span>Hemen Kaydol / Sisteme Giriş</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => setActiveSection('earnings')}
-                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
-                  >
-                    Gelir Modelini Gör
-                  </button>
-                </div>
-              </div>
-
-            </div>
-          )}
-
-          {/* SECTION 2: NE KAZANDIRIR? (GELİR MODELİ & İŞ FIRSATI) */}
-          {activeSection === 'earnings' && (
-            <div className="space-y-6 animate-fade-in">
-              
-              <div className="p-6 rounded-3xl bg-gradient-to-br from-amber-950/70 via-slate-900 to-orange-950/50 border border-amber-500/40 shadow-xl space-y-3">
-                <div className="flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-wider">
-                  <DollarSign className="w-4 h-4" />
-                  <span>Kazan-Kazan İş Ortaklığı ve Gelir Mimarisi</span>
-                </div>
-                <h3 className="text-xl sm:text-2xl font-black text-white leading-tight">
-                  Terapistlere, Kliniklere ve Girişimcilere Yüksek Marjlı Seans & Komisyon Geliri
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-3xl">
-                  AuraBio Frekans sistemi hem bireysel kullanıcılara sağlıklı ve zinde bir yaşam sunar, hem de bayilerine 3 farklı koldan yüksek kazançlı, sürdürülebilir bir gelir modeli sağlar.
-                </p>
-              </div>
-
-              {/* 3 Revenue Streams */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                
-                <div className="p-5 rounded-2xl bg-slate-950/80 border border-amber-500/30 space-y-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300">
-                    <TrendingUp className="w-5 h-5" />
-                  </div>
-                  <h4 className="text-sm font-black text-slate-100">1. Danışan Seans Başı Yüksek Kar</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Gümüş veya Altın pakette seans maliyetiniz <strong>116 $ - 145 $</strong> iken, danışanlarınıza uygulayacağınız Aura & Frekans seanslarını piyasa ortalaması olan <strong>1.500 $ - 3.500 $</strong> arasında ücretlendirerek %1000'e varan brüt kar elde edersiniz.
-                  </p>
-                  <div className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/30 text-[11px] font-bold text-amber-300">
-                    Örn: 30 Seans x 1.500 $ = 45.000 $ Ciro
-                  </div>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-slate-950/80 border border-emerald-500/30 space-y-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-300">
-                    <Percent className="w-5 h-5" />
-                  </div>
-                  <h4 className="text-sm font-black text-slate-100">2. %20 - %30 Referans Komisyonu</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Kendi özel referans linkinizle (<span className="font-mono text-emerald-300">?ref=KODUNUZ</span>) sisteme kaydolan üyelerin satın aldığı 1 Aylık, 3 Aylık, 1 Yıllık lisans paketlerinden <strong>anında %20 nakit komisyon</strong> kazanırsınız.
-                  </p>
-                  <div className="p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">
-                    Örn: 50.000 $ Yıllık Paket Satışı = 10.000 $ Net Komisyon
-                  </div>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-slate-950/80 border border-indigo-500/30 space-y-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-300">
-                    <Coins className="w-5 h-5" />
-                  </div>
-                  <h4 className="text-sm font-black text-slate-100">3. Kredi Havuzu ile Esnek Büyüme</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Süre sınırı olmayan kredi havuzu sistemiyle seans haklarınız asla yanmaz. İhtiyaç duyduğunuzda tek tuşla bayi paketi yükleyerek kredi havuzunuzu anında büyütebilirsiniz.
-                  </p>
-                  <div className="p-2.5 rounded-xl bg-indigo-950/40 border border-indigo-500/30 text-[11px] font-bold text-indigo-300">
-                    Süre sınırı yok • Kullanıldıkça düşer
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Navigation CTA */}
-              <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div>
-                  <h4 className="text-sm font-bold text-slate-100">Kazancınızı İnteraktif Olarak Hesaplayın</h4>
-                  <p className="text-xs text-slate-400">Danışan sayınız ve seans ücretinize göre aylık tahmini net gelirinizi simüle edin.</p>
-                </div>
-                <button
-                  onClick={() => setActiveSection('simulator')}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
-                >
-                  <Calculator className="w-4 h-4" />
-                  <span>Kazanç Simülatörünü Aç</span>
-                </button>
-              </div>
-
-            </div>
-          )}
-
-          {/* SECTION 3: NASIL KULLANILIR? (ADIM ADIM REHBER) */}
-          {activeSection === 'how_to_use' && (
-            <div className="space-y-6 animate-fade-in">
-              
-              <div className="p-6 rounded-3xl bg-gradient-to-br from-teal-950/70 via-slate-900 to-slate-950 border border-teal-500/40 shadow-xl space-y-2">
-                <div className="flex items-center gap-2 text-teal-300 text-xs font-bold uppercase tracking-wider">
-                  <Compass className="w-4 h-4" />
-                  <span>Uygulama ve Seans Yol Haritası</span>
-                </div>
-                <h3 className="text-xl sm:text-2xl font-black text-white leading-tight">
-                  Kayıttan Danışan Raporlamasına 5 Kolay Adım
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  AuraBio Frekans sistemini kullanmak ve danışanlarınıza profesyonel seans sunmak son derece yalın ve otomatizedir.
-                </p>
-              </div>
-
-              {/* Step by Step Timeline */}
-              <div className="space-y-3.5">
-                
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-start gap-4">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 font-black text-sm flex items-center justify-center border border-emerald-500/40 shrink-0">
-                    1
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="text-sm font-bold text-slate-100">Referans Kodu İle Kayıt Olun</h4>
-                    <p className="text-xs text-slate-400">
-                      Sisteme bağlı olduğunuz bayinin referans kodu ile kaydolarak hesabınızı aktive edin.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-start gap-4">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 font-black text-sm flex items-center justify-center border border-amber-500/40 shrink-0">
-                    2
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="text-sm font-bold text-slate-100">Bayi Paketinizi Seçin ve Kredi Yükleyin</h4>
-                    <p className="text-xs text-slate-400">
-                      Bronz (30 Seans), Gümüş (100 Seans) veya Altın (300 Seans) paketlerinden birini seçip havale referansıyla sipariş oluşturun. Onaylandığı an krediniz havuzunuza yüklenir.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-start gap-4">
-                  <div className="w-9 h-9 rounded-xl bg-teal-500/20 text-teal-400 font-black text-sm flex items-center justify-center border border-teal-500/40 shrink-0">
-                    3
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="text-sm font-bold text-slate-100">Canlı Aura & Biyo-Rezonans Taraması Başlatın</h4>
-                    <p className="text-xs text-slate-400">
-                      Kamera, mikrofon veya biyometrik sensörleri açarak danışanınızın 7 çakra hizalanmasını ve organ enerji seviyesini ölçün.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-start gap-4">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 font-black text-sm flex items-center justify-center border border-indigo-500/40 shrink-0">
-                    4
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="text-sm font-bold text-slate-100">Frekans Yüklemesini Uygulayın</h4>
-                    <p className="text-xs text-slate-400">
-                      Belirlenen şifa protokolünü (Esma, Solfejyo, Sufi veya Çakra osiloskop) başlatın. Seans tamamlandığında kredi havuzunuzdan otomatik olarak 1 kredi düşülür.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-start gap-4">
-                  <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 font-black text-sm flex items-center justify-center border border-purple-500/40 shrink-0">
-                    5
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="text-sm font-bold text-slate-100">Raporu Danışana Teslim Edin & Komisyonlarınızı Takip Edin</h4>
-                    <p className="text-xs text-slate-400">
-                      Öncesi/Sonrası karşılaştırmalı PDF raporunu tek tıkla danışanınıza WhatsApp veya e-posta ile iletin. Bayi panelinizden komisyonlarınızı ve IBAN ödemelerinizi izleyin.
-                    </p>
-                  </div>
-                </div>
-
-              </div>
-
-            </div>
-          )}
-
-          {/* SECTION 4: İNTERAKTİF GELİR SİMÜLATÖRÜ */}
-          {activeSection === 'simulator' && (
-            <div className="space-y-6 animate-fade-in">
-              
-              <div className="p-6 rounded-3xl bg-gradient-to-br from-indigo-950/70 via-slate-900 to-purple-950/60 border border-indigo-500/40 shadow-xl space-y-2">
-                <div className="flex items-center gap-2 text-indigo-300 text-xs font-bold uppercase tracking-wider">
-                  <Calculator className="w-4 h-4" />
-                  <span>Kişiselleştirilmiş Finansal Hesaplayıcı</span>
-                </div>
-                <h3 className="text-xl sm:text-2xl font-black text-white leading-tight">
-                  Aylık ve Yıllık Tahmini Bayi Gelir Simülatörü
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Uyguladığınız danışan seans sayısı, seans ücreti ve referans olduğunuz üyelere göre net karınızı canlı olarak hesaplayın.
-                </p>
-              </div>
-
-              {/* Sliders and Controls Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                <div className="p-5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-300">Aylık Danışan Seansı Sayısı:</span>
-                      <span className="text-emerald-400 font-mono text-sm">{calcClientsPerMonth} Seans / Ay</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="5"
-                      max="200"
-                      step="5"
-                      value={calcClientsPerMonth}
-                      onChange={(e) => setCalcClientsPerMonth(Number(e.target.value))}
-                      className="w-full accent-emerald-500 cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                      <span>5 Seans</span>
-                      <span>100 Seans</span>
-                      <span>200 Seans</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-2 border-t border-slate-850">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-300">Seans Başı Danışan Ücreti ($):</span>
-                      <span className="text-amber-300 font-mono text-sm">{calcPricePerSession.toLocaleString('tr-TR')} $</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="500"
-                      max="5000"
-                      step="100"
-                      value={calcPricePerSession}
-                      onChange={(e) => setCalcPricePerSession(Number(e.target.value))}
-                      className="w-full accent-amber-500 cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                      <span>500 $</span>
-                      <span>2.500 $</span>
-                      <span>5.000 $</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-2 border-t border-slate-850">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-300">Referans Olunan Lisanslı Üye Sayısı (Ayda):</span>
-                      <span className="text-indigo-300 font-mono text-sm">{calcReferredMembers} Üye</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="30"
-                      step="1"
-                      value={calcReferredMembers}
-                      onChange={(e) => setCalcReferredMembers(Number(e.target.value))}
-                      className="w-full accent-indigo-500 cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                      <span>0 Üye</span>
-                      <span>15 Üye</span>
-                      <span>30 Üye</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-2 border-t border-slate-850">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-300">Ortalama Lisans Paketi Bedeli:</span>
-                      <span className="text-purple-300 font-mono text-sm">{calcAvgPackagePrice.toLocaleString('tr-TR')} $ (%{calcCommissionRate} Komisyon)</span>
-                    </div>
-                    <select
-                      value={calcAvgPackagePrice}
-                      onChange={(e) => setCalcAvgPackagePrice(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 outline-none"
+              <div className="flex flex-col gap-2">
+                {SECTION_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveSection(item.id)}
+                      className={`w-full text-left p-3 sm:p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                        isActive
+                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                          : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 text-slate-800'
+                      }`}
                     >
-                      <option value={5000}>1 Aylık Lisans (5.000 $) • 1.000 $ Komisyon</option>
-                      <option value={10000}>3 Aylık Lisans (10.000 $) • 2.000 $ Komisyon</option>
-                      <option value={30000}>6 Aylık Lisans (30.000 $) • 6.000 $ Komisyon</option>
-                      <option value={50000}>1 Yıllık Lisans (50.000 $) • 10.000 $ Komisyon</option>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                            isActive
+                              ? 'bg-white/20 text-white'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-bold leading-snug break-words">
+                            {item.title}
+                          </div>
+                          <div
+                            className={`text-[11px] leading-snug break-words ${
+                              isActive ? 'text-emerald-100' : 'text-slate-500'
+                            }`}
+                          >
+                            {item.subtitle}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? 'text-white' : 'text-slate-400'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Quick PDF / Word Report Card */}
+            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+              <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
+                <FileText className="w-4 h-4 text-emerald-700 shrink-0" />
+                <span>Kurumsal Teknik Dosyalar</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadTechnicalReportPDF()}
+                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Download className="w-3.5 h-3.5" />
+                    <span>PDF Katalog & Rapor İndir</span>
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadTechnicalReportWord()}
+                  className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <FileText className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>Word (.doc) Dosyası İndir</span>
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          {/* RIGHT COLUMN: ACTIVE SECTION CONTENT */}
+          <section className="lg:col-span-8 space-y-6 min-w-0">
+            {/* SECTION 1: PLATFORM & LATEST FEATURES */}
+            {activeSection === 'what_it_is' && (
+              <div className="space-y-5">
+                <div className="p-5 sm:p-7 rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-teal-50 border border-emerald-200 space-y-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>AKN Global Group — akngroupfrekans Yeni Nesil Platform</span>
+                  </div>
+                  <h2 className="text-xl sm:text-3xl font-black text-slate-900 leading-tight">
+                    Bio-Rezonans, Çakra & Letaif Analizi ve Çoklu Frekans Ses Motoru
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    <strong>akngroupfrekans</strong>, kamera tabanlı optik spektrum analiziyle 7 çakra, 5 letaif ve biyo-enerji dengesini ölçen; tarama sonrasında çoklu frekans yüklemesi, paranormal enerji tarama/temizlik doğrulaması ve öncesi-sonrası kıyaslamalı PDF/Word raporlama sunan dijital wellness yazılımıdır.
+                  </p>
+                </div>
+
+                {/* Feature List Cards */}
+                <div className="space-y-3">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 flex items-start gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                      <Zap className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                        Çoklu Frekans Menüsü & Eşzamanlı Yükleme
+                      </h3>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Tarama tamamlandıktan sonra menüde yer alan tüm Esma, Solfejyo, Makam ve Çakra frekanslarından dilediğiniz kadarını seçerek aynı anda yükleyebilirsiniz. Yüklenen her frekansın detaylı faydaları raporunuzda otomatik yer alır.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 flex items-start gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                        Paranormal Enerji Tespiti & %0 Arınma Doğrulaması
+                      </h3>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Ön taramada paranormal ve varlık enerji yükü yüzdelik olarak tespit edilir. Frekans seansı sonrası hazırlanan Son Tarama ve Öncesi/Sonrası Raporunda <strong>"Paranormal enerjiler temizliği yapılmıştır, yıldız yükseltilmiştir, varlık enerjisi temizlenmiştir"</strong> ibaresi ile <strong>Paranormal Enerji / Varlık Tespiti: %0</strong> olarak raporlanır.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 flex items-start gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                      <Activity className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                        Beyaz-Yeşil Karşılama Ekranı & Mobil Uyumlu Tasarım
+                      </h3>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Android ve iOS cihazlarda ekran taşması olmadan çalışan ergonomik arayüz, karşılama ekranına tek tıkla dönüş butonu ve yetkili yönetici bakım kilidi ("Sistemi Durdur") altyapısı ile kesintisiz kurumsal deneyim sunar.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 2: CLEAN PER-SESSION REVENUE MODEL */}
+            {activeSection === 'earnings' && (
+              <div className="space-y-5">
+                <div className="p-5 sm:p-6 rounded-3xl bg-emerald-50 border border-emerald-200 space-y-2">
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                    Şeffaf Seans Maliyeti & Kazanç Yapısı
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Sistemimizde tüm bayilik ve danışman paketleri sabit <strong>1,00 $ / Seans</strong> birim kredi maliyeti esasına dayanır. Yöneticinin bayi kaydını onaylaması ile seçilen paketteki seans kredileri hesaba tek seferde tanımlanır.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-2">
+                    <div className="text-xs font-bold text-emerald-700 uppercase tracking-wider">
+                      1. Doğrudan Seans Uygulama Geliri
+                    </div>
+                    <div className="text-2xl font-black text-slate-900 font-mono">1,00 $ / Seans</div>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Kendi danışanlarınıza veya merkezlerinize uyguladığınız her tam analiz, çoklu frekans seansı ve öncesi/sonrası PDF raporu başına sabit 1 seans kredisi düşer; seans fiyatlandırmanızı serbestçe belirlersiniz.
+                    </p>
+                  </div>
+
+                  <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-2">
+                    <div className="text-xs font-bold text-emerald-700 uppercase tracking-wider">
+                      2. Anlık Yönetici Onayı & Kredi Havuzu
+                    </div>
+                    <div className="text-2xl font-black text-slate-900 font-mono">Tek Seferde Net Kredi</div>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Yeni bayi kayıtlarında yönetici onayı tamamlandığı anda yalnızca satın alınan paketin seans kredisi yüklenir ve Bayi Paneli tüm özellikleri ile anında aktif hale gelir.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Award className="w-4 h-4 text-emerald-600" />
+                    <span>Örnek Seans Kârlılık Özeti</span>
+                  </h3>
+                  <ul className="space-y-2 text-xs text-slate-700">
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Seçilen Örnek Paket:</strong> Altın Pro Danışman Paketi — 603 Seans Kredisi ($603)
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Ortalama Danışan Seans Ücreti ($50):</strong> Yalnızca 13 danışan seansında paket maliyeti karşılanır; kalan 590 seans net gelir oluşturur.
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 3: STEP BY STEP WORKFLOW */}
+            {activeSection === 'how_to_use' && (
+              <div className="space-y-4">
+                <div className="p-5 sm:p-6 rounded-3xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                    Uçtan Uca Seans, Çoklu Frekans ve Raporlama Akışı
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600">
+                    Danışan karşılama anından öncesi/sonrası PDF raporunun teslimine kadar tüm adımlar tek panelde tamamlanır.
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  {[
+                    {
+                      step: '01',
+                      title: 'Karşılama Ekranı & Güvenli Giriş',
+                      desc: 'AKN Global Group beyaz-yeşil karşılama sayfasından tek tıkla frekans paneline geçilir. Frekans panelinden dilediğiniz zaman karşılama sayfasına geri dönebilirsiniz.',
+                    },
+                    {
+                      step: '02',
+                      title: 'Canlı Kamera Spektrometresi ile Ön Tarama',
+                      desc: 'Kamera yüzü ve üst bedeni algıladığında 3 saniyelik optik analiz başlar. 7 çakra, 5 letaif, duygusal denge ve Paranormal Enerji / Varlık Tespiti ilk ölçümü çıkarılır.',
+                    },
+                    {
+                      step: '03',
+                      title: 'Menüden Çoklu Frekans Seçimi & Yükleme',
+                      desc: 'Tarama sonrasında açılan menüdeki tüm kadim frekanslar arasından tekli veya birden fazla frekansı aynı anda seçerek danışana sesli/görsel rezonans olarak yükleyebilirsiniz.',
+                    },
+                    {
+                      step: '04',
+                      title: 'Son Tarama, Paranormal %0 Arınma & PDF/Word İndirme',
+                      desc: 'Yükleme bitiminde hazırlanan Öncesi/Sonrası Raporunda paranormal ve varlık enerjisinin %0’a temizlendiği, yıldızın yükseltildiği ve yüklenen her frekansın faydaları detaylı şekilde görüntülenip indirilir.',
+                    },
+                  ].map((row) => (
+                    <div
+                      key={row.step}
+                      className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 flex items-start gap-4"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white font-mono font-black text-sm flex items-center justify-center shrink-0">
+                        {row.step}
+                      </div>
+                      <div className="space-y-1">
+                        <h3 className="text-sm sm:text-base font-bold text-slate-900">{row.title}</h3>
+                        <p className="text-xs text-slate-600 leading-relaxed">{row.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 4: SESSION REVENUE SIMULATOR */}
+            {activeSection === 'simulator' && (
+              <div className="space-y-5">
+                <div className="p-5 sm:p-6 rounded-3xl bg-white border border-emerald-200 shadow-xs space-y-5">
+                  <div className="space-y-1">
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2">
+                      <Calculator className="w-5 h-5 text-emerald-600" />
+                      <span>Seans Gelir Simülatörü</span>
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600">
+                      Aylık danışan sayınızı ve seans ücretinizi ayarlayarak 1,00 $ / Seans birim maliyet sonrası net gelirinizi hesaplayın.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                        <span>Aylık Danışan / Seans Sayısı</span>
+                        <span className="font-mono text-emerald-700 text-sm">{calcClientsPerMonth} Seans</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={250}
+                        step={5}
+                        value={calcClientsPerMonth}
+                        onChange={(e) => setCalcClientsPerMonth(Number(e.target.value))}
+                        className="w-full accent-emerald-600 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                        <span>Ortalama Seans Ücretiniz ($)</span>
+                        <span className="font-mono text-emerald-700 text-sm">${calcPricePerSession}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={15}
+                        max={200}
+                        step={5}
+                        value={calcPricePerSession}
+                        onChange={(e) => setCalcPricePerSession(Number(e.target.value))}
+                        className="w-full accent-emerald-600 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      Başlangıç Paketinizle Amorti Hesabı:
+                    </label>
+                    <select
+                      value={calcSelectedPkgPrice}
+                      onChange={(e) => setCalcSelectedPkgPrice(Number(e.target.value))}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                    >
+                      {dealerPackages.map((pkg) => (
+                        <option key={pkg.id} value={pkg.price}>
+                          {pkg.name} — {pkg.scanCredits.toLocaleString('tr-TR')} Seans (${pkg.price.toLocaleString('tr-TR')})
+                        </option>
+                      ))}
                     </select>
                   </div>
-                </div>
 
-                {/* Calculation Output Card */}
-                <div className="p-6 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/40 border border-emerald-500/50 flex flex-col justify-between space-y-4 shadow-xl">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                      <span className="text-xs text-slate-400">Danışan Seans Cirosu:</span>
-                      <span className="text-xs font-mono font-bold text-slate-200">{monthlySessionRevenue.toLocaleString('tr-TR')} $</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                      <div className="text-[11px] font-bold text-emerald-700">Aylık Net Seans Kârı</div>
+                      <div className="text-2xl font-black font-mono text-emerald-900 mt-1">
+                        ${monthlySessionProfit.toLocaleString('tr-TR')}
+                      </div>
+                      <div className="text-[11px] text-emerald-700 mt-0.5">
+                        (${monthlySessionRevenue.toLocaleString('tr-TR')} ciro - ${monthlySessionCost} kredi)
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                      <span className="text-xs text-slate-400">Kredi Seans Maliyeti (~145 $):</span>
-                      <span className="text-xs font-mono font-bold text-rose-400">-{monthlySessionCost.toLocaleString('tr-TR')} $</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                      <span className="text-xs text-emerald-400 font-bold">Danışan Seans Net Karı:</span>
-                      <span className="text-sm font-mono font-black text-emerald-400">+{monthlySessionProfit.toLocaleString('tr-TR')} $</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                      <span className="text-xs text-indigo-300 font-bold">Referans Lisans Komisyonu (%20):</span>
-                      <span className="text-sm font-mono font-black text-indigo-300">+{monthlyReferralCommission.toLocaleString('tr-TR')} $</span>
-                    </div>
-                  </div>
 
-                  <div className="p-4 rounded-xl bg-emerald-950/80 border border-emerald-500/60 space-y-1 text-center shadow-lg">
-                    <div className="text-xs text-emerald-300 font-bold uppercase tracking-wider">
-                      Tahmini Toplam Aylık Net Gelir
+                    <div className="p-4 rounded-2xl bg-teal-50 border border-teal-200">
+                      <div className="text-[11px] font-bold text-teal-800">12 Aylık Net Projeksiyon</div>
+                      <div className="text-2xl font-black font-mono text-teal-950 mt-1">
+                        ${yearlyProjectedEarnings.toLocaleString('tr-TR')}
+                      </div>
+                      <div className="text-[11px] text-teal-700 mt-0.5">Yıllık tahmini seans geliri</div>
                     </div>
-                    <div className="text-3xl font-black text-white font-mono">
-                      {totalMonthlyEarnings.toLocaleString('tr-TR')} $
-                    </div>
-                    <div className="text-[11px] text-emerald-300/80 font-mono">
-                      Yıllık Projeksiyon: <strong>{yearlyProjectedEarnings.toLocaleString('tr-TR')} $ / Yıl</strong>
+
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                      <div className="text-[11px] font-bold text-slate-600">Paket Amorti Süresi</div>
+                      <div className="text-2xl font-black font-mono text-slate-900 mt-1">
+                        {breakEvenSessions} Seans
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">Seçili paketi karşılama eşiği</div>
                     </div>
                   </div>
+                </div>
+              </div>
+            )}
 
-                  <button
-                    onClick={() => {
-                      onClose();
-                      if (onOpenResellerModal) onOpenResellerModal('packages');
-                    }}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-lg shadow-emerald-950 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Briefcase className="w-4 h-4" />
-                    <span>Bayilik Paketlerini İncele & Başvur</span>
-                  </button>
+            {/* SECTION 5: ALL 14 PACKAGES */}
+            {activeSection === 'packages' && (
+              <div className="space-y-4">
+                <div className="p-5 rounded-3xl bg-emerald-50 border border-emerald-200 space-y-1">
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                    Tüm Sistem Paketleri (14 Bayi & Seans Havuzu Paketi)
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600">
+                    Tüm paketlerde birim seans maliyeti <strong>1,00 $ / Seans</strong> olarak sabitlenmiştir.
+                  </p>
                 </div>
 
-              </div>
-
-            </div>
-          )}
-
-          {/* SECTION 5: BAYİ PAKETLERİ (BRONZ, GÜMÜŞ, ALTIN) */}
-          {activeSection === 'packages' && (
-            <div className="space-y-6 animate-fade-in">
-              
-              <div className="p-5 rounded-3xl bg-gradient-to-br from-purple-950/70 via-slate-900 to-slate-950 border border-purple-500/40 shadow-xl space-y-2">
-                <div className="flex items-center gap-2 text-purple-300 text-xs font-bold uppercase tracking-wider">
-                  <Coins className="w-4 h-4" />
-                  <span>Kredi Havuzu & Bayi Başlangıç Paketleri</span>
-                </div>
-                <h3 className="text-xl sm:text-2xl font-black text-white leading-tight">
-                  Esnek Büyüme ve Yüksek Kar Marjlı Bayilik Paketleri
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  İhtiyacınıza uygun seans adedini seçin; kredi havuzunuzdan danışanlarınıza tarama ve frekans seanslarını uygulayın.
-                </p>
-              </div>
-
-              {/* Dealer Package Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                {dealerPackages.map((pkg) => {
-                  return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {dealerPackages.map((dp) => (
                     <div
-                      key={pkg.id}
-                      className={`p-5 rounded-3xl border flex flex-col justify-between transition-all space-y-4 ${
-                        pkg.popular
-                          ? 'bg-gradient-to-b from-slate-900 via-slate-900 to-emerald-950/40 border-emerald-500/60 shadow-xl shadow-emerald-950/40 ring-1 ring-emerald-500/30'
-                          : 'bg-slate-950/90 border-slate-800'
+                      key={dp.id}
+                      className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 bg-white ${
+                        dp.popular
+                          ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-md'
+                          : 'border-slate-200'
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700">
-                            {pkg.badge}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
+                            {dp.badge || 'SEANS PAKETİ'}
                           </span>
-                          {pkg.popular && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse">
-                              EN ÇOK TERCİH EDİLEN
+                          {dp.popular && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                              ★ EN ÇOK TERCİH EDİLEN
                             </span>
                           )}
                         </div>
 
                         <div>
-                          <h4 className="text-base font-bold text-slate-100">{pkg.name}</h4>
-                          <div className="text-[11px] text-emerald-400 font-bold mt-0.5">
-                            {pkg.scanCredits} Adet Tarama & Seans Kredisi
+                          <div className="text-lg font-black text-emerald-700 font-mono">
+                            {dp.scanCredits.toLocaleString('tr-TR')} Seans Kredisi
+                          </div>
+                          <div className="text-xs font-bold text-slate-500">
+                            {dp.unitCostText || '1,00 $ / Seans'}
+                          </div>
+                          <h3 className="text-base font-extrabold text-slate-900 mt-1">{dp.name}</h3>
+                          <p className="text-xs text-slate-600 mt-1">{dp.targetAudience}</p>
+                        </div>
+
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                          <div>
+                            <div className="text-[10px] text-slate-500 font-medium">Paket Satış Tutarı</div>
+                            <div className="text-lg font-black text-slate-900 font-mono">
+                              {dp.priceText || `$${dp.price.toLocaleString('tr-TR')}`}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-[10px] text-slate-500 font-medium">Birim Seans</div>
+                            <div className="text-xs font-bold text-emerald-700 font-mono">
+                              {dp.unitCostText || '1,00 $ / Seans'}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="pt-2 border-t border-slate-800">
-                          <div className="text-2xl font-black text-white font-mono">{pkg.priceText}</div>
-                          <div className="text-[11px] text-slate-400 font-semibold">{pkg.unitCostText}</div>
-                        </div>
-
-                        <ul className="space-y-1.5 pt-2 text-xs text-slate-300">
-                          {pkg.features.map((feat, idx) => (
-                            <li key={idx} className="flex items-start gap-1.5">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                              <span className="text-[11px]">{feat}</span>
-                            </li>
+                        <div className="space-y-1.5">
+                          {(dp.features || []).map((feat, idx) => (
+                            <div key={idx} className="flex items-start gap-2 text-xs text-slate-700">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                              <span>{feat}</span>
+                            </div>
                           ))}
-                        </ul>
+                        </div>
                       </div>
 
                       <button
+                        type="button"
                         onClick={() => {
-                          onClose();
-                          if (onOpenResellerModal) {
+                          if (isUserDealer && onOpenResellerModal) {
                             onOpenResellerModal('packages');
                           } else if (onOpenAuthModal) {
                             onOpenAuthModal('dealer');
                           }
                         }}
-                        className={`w-full py-2.5 rounded-xl font-black text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-md ${
-                          pkg.popular
-                            ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-950'
-                            : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
-                        }`}
+                        className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        <Coins className="w-3.5 h-3.5" />
-                        <span>Paketi Satın Al / Kredi Yükle</span>
+                        <span>{isUserDealer ? 'Bayi Panelinden Seç' : 'Bu Paketle Başvur'}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  );
-                })}
-              </div>
-
-            </div>
-          )}
-
-          {/* SECTION 6: ÖZEL REFERANSLI PAYLAŞIM VE DİJİTAL KATALOG */}
-          {activeSection === 'share' && (
-            <div className="space-y-6 animate-fade-in">
-              
-              <div className="p-6 rounded-3xl bg-gradient-to-br from-emerald-950/80 via-slate-900 to-teal-950/70 border border-emerald-500/50 shadow-xl space-y-3">
-                <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold uppercase tracking-wider">
-                  <Share2 className="w-4 h-4" />
-                  <span>Kendi Özel Referans Linkinizle Tanıtım & Yayılım</span>
+                  ))}
                 </div>
-                <h3 className="text-xl sm:text-2xl font-black text-white leading-tight">
-                  Tek Tuşla WhatsApp ve Sosyal Medyada Paylaşın
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-3xl">
-                  Bu dijital sunum raporunu danışanlarınıza, terapist meslektaşlarınıza ve sosyal medyanızda paylaştığınızda, ziyaretçiler sizin özel referans kodunuzla kaydedilir ve yaptıkları her işlemden anında komisyon kazanırsınız.
-                </p>
               </div>
+            )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                {/* Link and Code Card */}
-                <div className="p-5 rounded-2xl bg-slate-950/90 border border-emerald-500/40 space-y-4">
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="text-slate-200 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-emerald-400" />
-                      <span>Özel Sunum & Katalog Bağlantınız:</span>
-                    </span>
-                    <span className="text-emerald-400 font-mono text-[11px]">Canlı Link</span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={fullShareUrl}
-                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 font-mono outline-none select-all"
-                    />
-                    <button
-                      onClick={handleCopyLink}
-                      className="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center gap-1 shrink-0 cursor-pointer"
-                    >
-                      {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                      <span>{copiedLink ? 'Kopyalandı' : 'Kopyala'}</span>
-                    </button>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-200">Özel Bayi / Referans Kodunuz:</span>
-                      <span className="text-emerald-300 font-mono font-bold bg-slate-900 px-2 py-0.5 rounded border border-emerald-500/30">
-                        {activeReferralCode}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={handleCopyCode}
-                        className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer border border-slate-700"
-                      >
-                        {copiedCode ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-emerald-400" />}
-                        <span>{copiedCode ? 'Referans Kodu Kopyalandı' : 'Yalnızca Kodu Kopyala'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Social Buttons */}
-                  <div className="space-y-2 pt-2 border-t border-slate-800">
-                    <span className="text-xs font-bold text-slate-300 block">Sosyal Ağlarda Paylaşın:</span>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <a
-                        href={waShareLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="py-2.5 px-3 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-950 transition-colors"
-                      >
-                        <Smartphone className="w-4 h-4" />
-                        <span>WhatsApp</span>
-                      </a>
-                      <a
-                        href={tgShareLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="py-2.5 px-3 rounded-xl bg-sky-600/90 hover:bg-sky-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-sky-950 transition-colors"
-                      >
-                        <Send className="w-4 h-4" />
-                        <span>Telegram</span>
-                      </a>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Official Documents Download Card */}
-                <div className="p-5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-4 flex flex-col justify-between">
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-slate-100 font-bold text-sm">
-                      <FileText className="w-4 h-4 text-emerald-400" />
-                      <span>Resmi Kurumsal Belge & İş Teklifi İndir</span>
-                    </div>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      Kurumlara, kliniklere veya ortaklarınıza fiziki sunum yapabilmeniz için hazırlanmış resmi Word (.doc) ve PDF formatındaki teknik sistem raporunu indirebilirsiniz.
+            {/* SECTION 6: SHARE LINK & REGISTRATION */}
+            {activeSection === 'share' && (
+              <div className="space-y-5">
+                <div className="p-5 sm:p-6 rounded-3xl bg-white border border-emerald-200 space-y-4">
+                  <div className="space-y-1">
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                      Kataloğu Link İle Paylaşın & Doğrudan Başvurun
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      Aşağıdaki bağlantı paylaşıldığında alıcı doğrudan bu beyaz tam sayfa iş sunum kataloğunu açar. Başvuru butonuna tıklandığında referans kodunuz kayıt formuna otomatik işlenir.
                     </p>
-                    <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-[11px] text-slate-300 space-y-1">
-                      <div className="font-bold text-emerald-300">Belge İçeriği:</div>
-                      <div>• AKN Global Group Ltd Şirket Heyet Onayı</div>
-                      <div>• Biyo-Rezonans Donanım & Sensör Özellikleri</div>
-                      <div>• Fiyatlandırma, Lisans ve Yasal Uyumluluk</div>
+                  </div>
+
+                  {activeReferralCode && (
+                    <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs text-emerald-900">
+                        <span className="font-semibold">Aktif Bayi Referans Kodu: </span>
+                        <strong className="font-mono">{activeReferralCode}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCopyCode}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedCode ? 'Kopyalandı' : 'Kodu Kopyala'}</span>
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      Tam Sayfa Paylaşım Bağlantısı:
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={fullShareUrl}
+                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-800 font-mono outline-none select-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopyLink}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                      >
+                        {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                        <span>{copiedLink ? 'Link Kopyalandı' : 'Linki Kopyala'}</span>
+                      </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-2">
-                    <button
-                      onClick={() => downloadTechnicalReportWord()}
-                      className="py-2.5 px-3 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition-colors cursor-pointer"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                    <a
+                      href={waShareLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Word (.doc) İndir</span>
-                    </button>
-                    <button
-                      onClick={() => downloadTechnicalReportPDF()}
-                      className="py-2.5 px-3 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition-colors cursor-pointer"
+                      <Smartphone className="w-4 h-4" />
+                      <span>WhatsApp ile Paylaş</span>
+                    </a>
+                    <a
+                      href={tgShareLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>PDF Olarak İndir</span>
-                    </button>
+                      <Send className="w-4 h-4" />
+                      <span>Telegram ile Paylaş</span>
+                    </a>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs text-slate-700">
+                    <div className="font-bold text-slate-900">Resmi Ödeme & Destek Kanalları</div>
+                    <div>
+                      <strong>Banka / Hesap:</strong> {BANK_INFO.bankName} — {BANK_INFO.accountHolder}
+                    </div>
+                    <div className="font-mono select-all">
+                      <strong>IBAN:</strong> {BANK_INFO.iban}
+                    </div>
+                    <div>
+                      <strong>Kurumsal WhatsApp Destek:</strong> {ADMIN_PHONE}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    {onOpenAuthModal && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenAuthModal('dealer')}
+                        className="flex-1 min-w-[200px] py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <Briefcase className="w-4 h-4" />
+                        <span>Hemen Bayi Başvurusu Yap</span>
+                      </button>
+                    )}
+                    {isUserDealer && onOpenResellerModal && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenResellerModal('overview')}
+                        className="flex-1 min-w-[200px] py-3 px-4 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <Compass className="w-4 h-4" />
+                        <span>Bayi Paneline Git</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 leading-relaxed">
+                  <strong>Yasal Bilgilendirme:</strong> AKN Global Group — akngroupfrekans platformu tıbbi teşhis ve tedavi cihazı değildir; bireysel farkındalık, yaşam kalitesi ve enerji dengeleme amaçlı dijital analiz yazılımıdır. Kayıt Bağlantısı: <span className="font-mono">{registerShareUrl}</span>
+                </div>
               </div>
-
-            </div>
-          )}
-
+            )}
+          </section>
         </div>
-        </div>
-
-        {/* Bottom Footer Bar with Quick Action CTAs */}
-        <div className="px-5 py-3.5 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>AuraBio Frekans • Canlı Firestore & Güvenli Referans Mimarisi</span>
-          </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <button
-              onClick={() => {
-                if (activeReferralCode) setStoredReferralCode(activeReferralCode);
-                onClose();
-                if (onOpenAuthModal) onOpenAuthModal('dealer');
-              }}
-              className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-black shadow-md shadow-amber-950 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Briefcase className="w-3.5 h-3.5" />
-              <span>Bayilik Başvurusu Yap</span>
-            </button>
-
-            <button
-              onClick={() => {
-                if (activeReferralCode) setStoredReferralCode(activeReferralCode);
-                onClose();
-                if (onOpenAuthModal) onOpenAuthModal('register');
-              }}
-              className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md shadow-emerald-950 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Hemen Kayıt Ol</span>
-            </button>
-          </div>
-        </div>
-
-      </div>
+      </main>
     </div>
   );
 };
+
+export default BusinessPresentationModal;

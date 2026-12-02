@@ -388,7 +388,7 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
               </div>
 
               <div>
-                <label className="text-[10px] text-slate-400 block mb-1">Net Tutar (KDV Hariç $):</label>
+                <label className="text-[10px] text-slate-400 block mb-1">Net Tutar (KDV Hariç $ USD):</label>
                 <input
                   type="number"
                   value={editItemPrice}
@@ -653,16 +653,16 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
                           {item.quantity} {item.unit || 'Adet'}
                         </td>
                         <td className="py-3 px-3 text-right font-mono">
-                          {item.unitPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                          ${item.unitPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                         </td>
                         <td className="py-3 px-3 text-center font-bold text-slate-700">
                           %{item.kdvRate || 20}
                         </td>
                         <td className="py-3 px-3 text-right font-mono text-slate-700">
-                          {item.kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                          ${item.kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
-                          {item.totalAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                          ${item.totalAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                         </td>
                       </tr>
                     ))}
@@ -697,22 +697,22 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
               <div className="w-full sm:w-72 space-y-1 text-[11px] bg-slate-50 p-4 rounded-xl border border-slate-200">
                 <div className="flex justify-between text-slate-600">
                   <span>Mal / Hizmet Toplamı:</span>
-                  <span className="font-mono font-semibold">{invoice.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
+                  <span className="font-mono font-semibold">${invoice.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
                 </div>
                 <div className="flex justify-between text-slate-600">
                   <span>Hesaplanan KDV (%20):</span>
-                  <span className="font-mono font-semibold">{invoice.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
+                  <span className="font-mono font-semibold">${invoice.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
                 </div>
                 <div className="border-t border-slate-300 pt-1.5 flex justify-between text-slate-900 font-bold text-sm">
                   <span>ÖDENECEK TOPLAM:</span>
-                  <span className="font-mono text-red-700">{invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
+                  <span className="font-mono text-red-700">${invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
                 </div>
               </div>
             </div>
 
             {/* In Words Total */}
             <div className="p-2.5 bg-slate-100 rounded-lg text-center text-[10px] font-bold text-slate-800 uppercase tracking-wide border border-slate-200">
-              # YALNIZ {numberToTurkishWords(invoice.grandTotal)} #
+              # YALNIZ {invoice.grandTotalInWords || 'AMERİKAN DOLARIDIR'} #
             </div>
 
             {/* Official Digital Stamp & E-Signature Footer */}
@@ -761,12 +761,12 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-center sm:justify-end">
             <button
               type="button"
               onClick={handleDownloadPDF}
               disabled={pdfLoading}
-              className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all"
+              className="flex-1 sm:flex-initial px-3.5 sm:px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all"
             >
               {pdfLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />}
               <span>PDF İndir</span>
@@ -775,7 +775,7 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
               type="button"
               onClick={handleSendWhatsApp}
               disabled={whatsAppLoading}
-              className="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all"
+              className="flex-1 sm:flex-initial px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all"
             >
               {whatsAppLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               <span>WhatsApp ile Gönder</span>
@@ -783,7 +783,7 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors border border-slate-700"
+              className="px-3.5 sm:px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors border border-slate-700"
             >
               <Printer className="w-4 h-4" />
               <span>Yazdır</span>
@@ -791,7 +791,7 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+              className="px-3.5 sm:px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
             >
               Kapat
             </button>
@@ -823,7 +823,7 @@ export const DigitalInvoiceModal: React.FC<DigitalInvoiceModalProps> = ({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Toplam Tutar:</span>
-                  <span className="font-mono font-bold text-emerald-400">{invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
+                  <span className="font-mono font-bold text-emerald-400">${invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
                 </div>
               </div>
 

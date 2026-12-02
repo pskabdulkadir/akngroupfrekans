@@ -189,7 +189,7 @@ export const LegalContractsModal: React.FC<LegalContractsModalProps> = ({
                   3. ÖDEME YÖNTEMLERİ, FİYATLANDIRMA VE VERGİLENDİRME
                 </h4>
                 <p>
-                  Sistem üzerinden sipariş verilen tüm paket fiyatları ABD Doları ($) cinsinden olup yürürlükteki yasal KDV dahildir. Ödemeler; <strong>Yetkili Sanal POS (Kredi Kartı / Banka Kartı / Taksitli Ödeme)</strong> veya <strong>Havale / EFT / FAST</strong> yöntemleri ile güvenli 256-bit SSL şifreleme altında tahsil edilir.
+                  Sistem üzerinden sipariş verilen tüm paket fiyatları Amerikan Doları ($ USD) cinsinden olup yürürlükteki yasal KDV dahildir. Ödemeler; <strong>Yetkili Sanal POS (Kredi Kartı / Banka Kartı / Taksitli Ödeme)</strong> veya <strong>Havale / EFT / FAST</strong> yöntemleri ile güvenli 256-bit SSL şifreleme altında tahsil edilir.
                 </p>
 
                 <h4 className="font-bold text-slate-100 text-sm border-b border-slate-800 pb-1.5 pt-2">

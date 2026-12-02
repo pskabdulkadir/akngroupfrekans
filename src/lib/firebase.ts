@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { initializeFirestore, getFirestore, Firestore, setLogLevel, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
-import { getAuth, Auth, browserLocalPersistence, setPersistence, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getAuth, Auth, browserLocalPersistence, setPersistence } from 'firebase/auth';
 
 export const firebaseConfig = {
   apiKey: "AIzaSyAwc6DNin86x7uskR6tkK29urGyvrzITwM",
@@ -59,25 +59,5 @@ export async function ensureFirebaseAuthUser(_email?: string, _password?: string
   }
 }
 
-export async function signInFirebaseAdmin(email: string, password: string): Promise<boolean> {
-  try {
-    if (authPersistenceReady) {
-      await authPersistenceReady;
-    }
-    await signInWithEmailAndPassword(auth, email, password);
-    return true;
-  } catch (error) {
-    console.debug('Firebase admin sign-in notice:', error);
-    return false;
-  }
-}
-
-export async function signOutFirebaseAuth(): Promise<void> {
-  try {
-    await signOut(auth);
-  } catch (error) {
-    console.debug('Firebase sign-out notice:', error);
-  }
-}
-
 export default { db, auth, ensureFirebaseAuthUser, firebaseConfig };
+

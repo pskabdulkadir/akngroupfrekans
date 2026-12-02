@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import QRCode from 'qrcode';
-import { DigitalInvoice, generateInvoiceWhatsAppShareUrl, saveDigitalInvoice, numberToTurkishWords } from './invoiceManager';
+import { DigitalInvoice, generateInvoiceWhatsAppShareUrl, saveDigitalInvoice } from './invoiceManager';
 
 // Clean text for jsPDF standard font rendering without character corruption
 function trClean(t: string | undefined | null): string {
@@ -22,7 +22,7 @@ function trClean(t: string | undefined | null): string {
     .replace(/‘/g, "'")
     .replace(/“/g, '"')
     .replace(/”/g, '"')
-
+    .replace(/₺/g, '$')
     .replace(/•/g, '-');
 }
 
@@ -291,7 +291,7 @@ export async function generateInvoicePdfBlob(invoice: DigitalInvoice): Promise<{
     doc.setFont('courier', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(30, 41, 59);
-    doc.text(`${item.unitPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $`, 135, currentY + 5.5, { align: 'right' });
+    doc.text(`$${item.unitPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`, 135, currentY + 5.5, { align: 'right' });
 
     // 5. KDV %
     doc.setFont('helvetica', 'bold');
@@ -303,13 +303,13 @@ export async function generateInvoicePdfBlob(invoice: DigitalInvoice): Promise<{
     doc.setFont('courier', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(30, 41, 59);
-    doc.text(`${item.kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $`, 170, currentY + 5.5, { align: 'right' });
+    doc.text(`$${item.kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`, 170, currentY + 5.5, { align: 'right' });
 
     // 7. Toplam Tutar
     doc.setFont('courier', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(15, 23, 42);
-    doc.text(`${item.totalAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $`, 194, currentY + 5.5, { align: 'right' });
+    doc.text(`$${item.totalAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`, 194, currentY + 5.5, { align: 'right' });
 
     currentY += rowHeight;
   });
@@ -360,12 +360,12 @@ export async function generateInvoicePdfBlob(invoice: DigitalInvoice): Promise<{
   doc.setFontSize(7);
   doc.text('Mal / Hizmet Toplami:', totalsX + 3, currentY + 7);
   doc.setFont('courier', 'normal');
-  doc.text(`${invoice.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $`, totalsX + totalsBoxWidth - 3, currentY + 7, { align: 'right' });
+  doc.text(`$${invoice.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`, totalsX + totalsBoxWidth - 3, currentY + 7, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
   doc.text('Hesaplanan KDV (%20):', totalsX + 3, currentY + 14);
   doc.setFont('courier', 'normal');
-  doc.text(`${invoice.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $`, totalsX + totalsBoxWidth - 3, currentY + 14, { align: 'right' });
+  doc.text(`$${invoice.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`, totalsX + totalsBoxWidth - 3, currentY + 14, { align: 'right' });
 
   // Divider inside totals
   doc.setDrawColor(203, 213, 225);
@@ -379,7 +379,7 @@ export async function generateInvoicePdfBlob(invoice: DigitalInvoice): Promise<{
   doc.setTextColor(185, 28, 28); // red-700
   doc.setFont('courier', 'bold');
   doc.setFontSize(9);
-  doc.text(`${invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $`, totalsX + totalsBoxWidth - 3, currentY + 25, { align: 'right' });
+  doc.text(`$${invoice.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`, totalsX + totalsBoxWidth - 3, currentY + 25, { align: 'right' });
 
   currentY += summaryBoxHeight + 3;
 
@@ -391,7 +391,7 @@ export async function generateInvoicePdfBlob(invoice: DigitalInvoice): Promise<{
   doc.setTextColor(30, 41, 59);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
-  doc.text(`# YALNIZ ${trClean(numberToTurkishWords(invoice.grandTotal))} #`, pageWidth / 2, currentY + 4.8, { align: 'center' });
+  doc.text(`# YALNIZ ${trClean(invoice.grandTotalInWords || 'AMERIKAN DOLARIDIR')} #`, pageWidth / 2, currentY + 4.8, { align: 'center' });
 
   currentY += 10;
 

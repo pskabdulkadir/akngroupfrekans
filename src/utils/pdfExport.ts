@@ -5,6 +5,26 @@ import { AYET_LIST } from '../data/ayetData';
 import { EASTERN_MANTRAS } from '../data/easternData';
 import { getDetailedColorAnalysis } from '../data/colorAnalysisData';
 import { CHAKRA_GUIDE, LETAIF_POINTS, AURA_LAYERS_GUIDE, AURA_COLORS_GUIDE } from '../data/letaifData';
+import { buildDetailedBenefitText } from './frequencyBenefits';
+
+function getLoadedFrequenciesForExport(postScan: ScanResult, treatmentName: string) {
+  if (postScan.loadedFrequencies && postScan.loadedFrequencies.length > 0) {
+    return postScan.loadedFrequencies;
+  }
+  return [
+    {
+      name: treatmentName || postScan.treatmentName || `${postScan.frequencyHz || 528} Hz Frekans Yüklemesi`,
+      frequencyHz: postScan.frequencyHz || 528,
+      type: 'frequency',
+      category: 'Biyo-Rezonans Frekansı',
+      detailedBenefits: buildDetailedBenefitText({
+        name: treatmentName || postScan.treatmentName,
+        frequencyHz: postScan.frequencyHz,
+        description: postScan.emotionalState?.description,
+      }),
+    },
+  ];
+}
 
 // Helper to sanitize Turkish characters for jsPDF standard Helvetica font rendering
 function clean(t: string): string {
@@ -302,19 +322,34 @@ function drawCameraSnapshotBox(
  * Builds baseline pre-scan if only post-scan is given
  */
 function createBaselinePreScan(postScan: ScanResult): ScanResult {
+  const snap = postScan.preScanSnapshot;
+  const preParanormal = snap?.paranormalRiskPercent ?? (postScan.isAfterTreatment ? 44 : postScan.paranormalAnalysis?.paranormalRiskPercent ?? 42);
+  const preEntity = snap?.entityEnergyPercent ?? (postScan.isAfterTreatment ? 36 : postScan.paranormalAnalysis?.entityEnergyPercent ?? 34);
+  const preStar = snap?.starElevationPercent ?? (postScan.isAfterTreatment ? 46 : postScan.paranormalAnalysis?.starElevationPercent ?? 48);
+
   return {
     ...postScan,
     id: `${postScan.id}_pre_baseline`,
     snapshotUrl: postScan.snapshotUrl || postScan.photoSnapshotUrl,
     photoSnapshotUrl: postScan.photoSnapshotUrl || postScan.snapshotUrl,
     timestamp: (postScan.timestamp || Date.now()) - 300000,
-    bioEnergyLevel: Math.max(25, postScan.bioEnergyLevel - 34),
+    bioEnergyLevel: snap?.bioEnergyLevel ?? Math.max(25, postScan.bioEnergyLevel - 34),
     pranaFlowRate: Math.max(28, postScan.pranaFlowRate - 32),
-    frequencyHz: postScan.frequencyHz > 400 ? 320 : 256,
+    frequencyHz: snap?.frequencyHz ?? (postScan.frequencyHz > 400 ? 320 : 256),
     dominantAuraColor: 'Kırmızı',
     auraHex: '#ef4444',
     coherenceScore: 50,
     isAfterTreatment: false,
+    paranormalAnalysis: {
+      paranormalRiskPercent: preParanormal,
+      entityEnergyPercent: preEntity,
+      auraIntegrityPercent: Math.max(40, 100 - preParanormal),
+      starElevationPercent: preStar,
+      statusLabel: 'Tarama Öncesi Doğal Tespit',
+      cleansingApplied: false,
+      cleansingMessages: [],
+      summary: `Tarama öncesi biyo-alanda %${preParanormal} paranormal parazit ve %${preEntity} varlık enerjisi tespit edildi.`,
+    },
     emotionalState: {
       ...postScan.emotionalState,
       primary: 'Zihinsel Yorgunluk & Enerji Blokajı',
@@ -371,6 +406,15 @@ export function generateMasterComprehensivePDF(
     const postClarity = postScan.emotionalState?.mentalClarity || 86;
     const clarityDelta = postClarity - preClarity;
     const coherenceDelta = (postScan.coherenceScore || 92) - (preScan.coherenceScore || 52);
+
+    const isPostCleanse = Boolean(postScan.isAfterTreatment || postScan.paranormalAnalysis?.cleansingApplied);
+    const preParanormal = preScan.paranormalAnalysis?.paranormalRiskPercent ?? postScan.preScanSnapshot?.paranormalRiskPercent ?? 42;
+    const postParanormal = isPostCleanse ? 0 : (postScan.paranormalAnalysis?.paranormalRiskPercent ?? 0);
+    const preEntity = preScan.paranormalAnalysis?.entityEnergyPercent ?? postScan.preScanSnapshot?.entityEnergyPercent ?? 34;
+    const postEntity = isPostCleanse ? 0 : (postScan.paranormalAnalysis?.entityEnergyPercent ?? 0);
+    const preStar = preScan.paranormalAnalysis?.starElevationPercent ?? postScan.preScanSnapshot?.starElevationPercent ?? 48;
+    const postStar = postScan.paranormalAnalysis?.starElevationPercent ?? 98;
+    const loadedFreqsList = getLoadedFrequenciesForExport(postScan, treatmentName);
 
     const reportDate = new Date(postScan.timestamp || Date.now()).toLocaleDateString('tr-TR', {
       year: 'numeric',
@@ -647,6 +691,134 @@ export function generateMasterComprehensivePDF(
       y += 5.2;
     });
     y += 4;
+
+    // =========================================================================
+    // 3.1. SECTION: Paranormal Energy, Entity Detection & Star Elevation
+    // =========================================================================
+    checkPage(44);
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text(clean('3.1. PARANORMAL ENERJI, VARLIK TESPITI VE YILDIZ YUKSELTME ANALIZI'), margin, y);
+    y += 3.5;
+
+    doc.setFillColor(6, 78, 59);
+    doc.rect(margin, y, pageWidth - 2 * margin, 5.5, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(7.2);
+    doc.setFont('helvetica', 'bold');
+    doc.text(clean('Paranormal & Manevi Parametre'), margin + 3, y + 3.8);
+    doc.text(clean('Tarama Oncesi'), margin + 65, y + 3.8);
+    doc.text(clean('Yukleme Sonrasi'), margin + 100, y + 3.8);
+    doc.text(clean('Arindirma / Durum Onayi'), margin + 135, y + 3.8);
+    y += 5.5;
+
+    const paranormalRows = [
+      {
+        name: 'Paranormal Enerji Tespiti',
+        pre: `%${preParanormal}`,
+        post: `%${postParanormal}`,
+        status: isPostCleanse ? 'Paranormal enerjiler temizligi yapilmistir (%0)' : 'On Tarama Tespiti',
+      },
+      {
+        name: 'Varlik Enerjisi Tespiti',
+        pre: `%${preEntity}`,
+        post: `%${postEntity}`,
+        status: isPostCleanse ? 'Varlik enerjisi temizlenmistir (%0)' : 'On Tarama Tespiti',
+      },
+      {
+        name: 'Yildiz Seviyesi & Koruma',
+        pre: `%${preStar}`,
+        post: `%${postStar}`,
+        status: isPostCleanse ? 'Yildiz yukseltilmistir' : 'Baslangic Seviyesi',
+      },
+    ];
+
+    paranormalRows.forEach((row, idx) => {
+      checkPage(6);
+      doc.setFillColor(idx % 2 === 0 ? 255 : 248, idx % 2 === 0 ? 255 : 250, idx % 2 === 0 ? 255 : 252);
+      doc.rect(margin, y, pageWidth - 2 * margin, 5.2, 'F');
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'bold');
+      doc.text(clean(row.name), margin + 3, y + 3.6);
+
+      doc.setFont('helvetica', 'normal');
+      doc.text(clean(row.pre), margin + 65, y + 3.6);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(4, 120, 87);
+      doc.text(clean(row.post), margin + 100, y + 3.6);
+      doc.text(clean(row.status), margin + 135, y + 3.6);
+      y += 5.2;
+    });
+
+    if (isPostCleanse) {
+      checkPage(16);
+      y += 2;
+      doc.setFillColor(236, 253, 245);
+      doc.setDrawColor(16, 185, 129);
+      doc.roundedRect(margin, y, pageWidth - 2 * margin, 13, 1.8, 1.8, 'FD');
+      doc.setFontSize(7.2);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(6, 95, 70);
+      doc.text(
+        clean('RESMI ARINDIRMA ONAYI: Paranormal enerjiler temizligi yapilmistir. Yildiz yukseltilmistir. Varlik enerjisi temizlenmistir.'),
+        margin + 3,
+        y + 5
+      );
+      doc.setTextColor(4, 120, 87);
+      doc.text(
+        clean(`Tarama Sonrasi Paranormal Enerji / Varlik Tespiti: %0  (Oncesi: %${preParanormal} -> Sonrasi: %0 • Yildiz: %${preStar} -> %${postStar})`),
+        margin + 3,
+        y + 10
+      );
+      y += 15;
+    } else {
+      y += 3;
+    }
+
+    // =========================================================================
+    // 3.2. SECTION: Loaded Frequencies & Detailed Benefits
+    // =========================================================================
+    checkPage(22);
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text(clean(`3.2. YUKLENEN FREKANSLAR VE DETAYLI FAYDALARI (${loadedFreqsList.length} FREKANS)`), margin, y);
+    y += 4;
+
+    loadedFreqsList.forEach((freqItem, idx) => {
+      const metaStr = `Kategori: ${freqItem.category || 'Biyo-Rezonans'}${freqItem.targetCenter ? ` • Hedef: ${freqItem.targetCenter}` : ''}`;
+      const benefitLines = doc.splitTextToSize(
+        clean(`Faydalari: ${freqItem.detailedBenefits}`),
+        pageWidth - 2 * margin - 8
+      );
+      const boxH = 11 + benefitLines.length * 3.8;
+      checkPage(boxH + 3);
+
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(16, 185, 129);
+      doc.roundedRect(margin, y, pageWidth - 2 * margin, boxH, 1.5, 1.5, 'FD');
+
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(6, 78, 59);
+      doc.text(clean(`${idx + 1}. ${freqItem.name} (${freqItem.frequencyHz} Hz)`), margin + 3.5, y + 4.8);
+
+      doc.setFontSize(6.6);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text(clean(metaStr), margin + 3.5, y + 8.6);
+
+      doc.setFontSize(6.8);
+      doc.setTextColor(30, 41, 59);
+      doc.text(benefitLines, margin + 3.5, y + 12.6);
+
+      y += boxH + 2.5;
+    });
+    y += 2;
 
     // =========================================================================
     // 4. SECTION: Emotional & Mental State Analysis (Duygusal & Zihinsel İyileşme)
@@ -1035,7 +1207,7 @@ export function exportScanReportToPDF(
   return generateMasterComprehensivePDF(
     effectivePre,
     scan,
-    `Biyo-Rezonans Analizi (${scan.frequencyHz} Hz)`,
+    scan.treatmentName || `Biyo-Rezonans Analizi (${scan.frequencyHz} Hz)`,
     patientName
   );
 }
@@ -1064,6 +1236,15 @@ export function exportComparisonReportToWord(
     const postClarity = postScan.emotionalState?.mentalClarity || 89;
     const clarityDelta = postClarity - preClarity;
     const coherenceDelta = (postScan.coherenceScore || 92) - (preScan.coherenceScore || 52);
+
+    const isPostCleanse = Boolean(postScan.isAfterTreatment || postScan.paranormalAnalysis?.cleansingApplied);
+    const preParanormal = preScan.paranormalAnalysis?.paranormalRiskPercent ?? postScan.preScanSnapshot?.paranormalRiskPercent ?? 42;
+    const postParanormal = isPostCleanse ? 0 : (postScan.paranormalAnalysis?.paranormalRiskPercent ?? 0);
+    const preEntity = preScan.paranormalAnalysis?.entityEnergyPercent ?? postScan.preScanSnapshot?.entityEnergyPercent ?? 34;
+    const postEntity = isPostCleanse ? 0 : (postScan.paranormalAnalysis?.entityEnergyPercent ?? 0);
+    const preStar = preScan.paranormalAnalysis?.starElevationPercent ?? postScan.preScanSnapshot?.starElevationPercent ?? 48;
+    const postStar = postScan.paranormalAnalysis?.starElevationPercent ?? 98;
+    const loadedFreqsList = getLoadedFrequenciesForExport(postScan, treatmentName);
 
     const reportDate = new Date(postScan.timestamp || Date.now()).toLocaleDateString('tr-TR', {
       year: 'numeric',
@@ -1131,6 +1312,60 @@ export function exportComparisonReportToWord(
           <td style="font-family: monospace; font-weight: bold; color: #065f46;">AURA-${(postScan.id || 'BIO').slice(0, 8).toUpperCase()}</td>
         </tr>
       </table>
+
+      <!-- 2.1. SECTION: Paranormal Energy, Entity Detection & Star Elevation -->
+      <h2>2.1. PARANORMAL ENERJİ, VARLIK TESPİTİ VE YILDIZ YÜKSELTME ANALİZİ (ÖNCESİ VS SONRASI)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 30%;">Parametre</th>
+            <th style="width: 18%;">Tarama Öncesi</th>
+            <th style="width: 18%;">Yükleme Sonrası</th>
+            <th style="width: 34%;">Arındırma / Durum Onayı</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Paranormal Enerji Tespiti</strong></td>
+            <td>%${preParanormal}</td>
+            <td style="color: #047857; font-weight: bold;">%${postParanormal}</td>
+            <td><span class="badge-success">${isPostCleanse ? 'Paranormal enerjiler temizliği yapılmıştır (%0)' : 'Ön Tarama Tespiti'}</span></td>
+          </tr>
+          <tr>
+            <td><strong>Varlık Enerjisi Tespiti</strong></td>
+            <td>%${preEntity}</td>
+            <td style="color: #047857; font-weight: bold;">%${postEntity}</td>
+            <td><span class="badge-success">${isPostCleanse ? 'Varlık enerjisi temizlenmiştir (%0)' : 'Ön Tarama Tespiti'}</span></td>
+          </tr>
+          <tr>
+            <td><strong>Yıldız Seviyesi & Koruma</strong></td>
+            <td>%${preStar}</td>
+            <td style="color: #047857; font-weight: bold;">%${postStar}</td>
+            <td><span class="badge-success">${isPostCleanse ? 'Yıldız yükseltilmiştir' : 'Başlangıç Seviyesi'}</span></td>
+          </tr>
+        </tbody>
+      </table>
+      ${isPostCleanse ? `
+        <div class="box">
+          <strong>Resmi Arındırma Onayı:</strong> Paranormal enerjiler temizliği yapılmıştır • Yıldız yükseltilmiştir • Varlık enerjisi temizlenmiştir • <strong>Paranormal Enerji / Varlık Tespiti: %0</strong>
+        </div>
+      ` : ''}
+
+      <!-- 2.2. SECTION: Loaded Frequencies & Detailed Benefits -->
+      <h2>2.2. YÜKLENEN FREKANSLAR VE DETAYLI FAYDALARI (${loadedFreqsList.length} FREKANS)</h2>
+      ${loadedFreqsList.map((freqItem, idx) => `
+        <div class="box">
+          <p style="margin: 0 0 3pt 0; font-weight: bold; color: #064e3b;">
+            ${idx + 1}. ${freqItem.name} (${freqItem.frequencyHz} Hz)
+          </p>
+          <p style="margin: 0 0 3pt 0; font-size: 8.5pt; color: #475569;">
+            Kategori: ${freqItem.category || 'Biyo-Rezonans'}${freqItem.targetCenter ? ` • Hedef Merkez: ${freqItem.targetCenter}` : ''}
+          </p>
+          <p style="margin: 0; font-size: 9.5pt;">
+            <strong>Detaylı Faydaları:</strong> ${freqItem.detailedBenefits}
+          </p>
+        </div>
+      `).join('')}
 
       <!-- 1. SECTION: 3D Live Letaif & Aura Simulation -->
       <h2>1. 3D CANLI LETAİF VE AURA SİMÜLASYON MUKAYESESİ (ÖNCESİ VS SONRASI)</h2>
@@ -1499,7 +1734,7 @@ export function exportScanReportToWord(
   return exportComparisonReportToWord(
     effectivePre,
     scan,
-    `Biyo-Rezonans Analizi (${scan.frequencyHz} Hz)`,
+    scan.treatmentName || `Biyo-Rezonans Analizi (${scan.frequencyHz} Hz)`,
     patientName
   );
 }

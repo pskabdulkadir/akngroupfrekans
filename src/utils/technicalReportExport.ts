@@ -502,7 +502,7 @@ export function downloadTechnicalReportPDF(): void {
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(30, 41, 59);
   const roiText = clean(
-    `• Saglik & Tamamlayici Tip: Tedavi oncesi ve sonrasi biyo-alan artisini kanitlayan 8 sekmeli resmi PDF ciktisi ve akilli saat nabiz dogrulamasi.\n• Spa & Wellness Otelleri: VIP Check-in esnasinda 3 dakikalik aura analizi ve kisisel frekans odasi seansi.\n• Kurumsal Esenlik (Corporate Wellness): Calisan stresini ve zihinsel yorgunlugu sifirlayan MindSpace seanslari ve 7 Gunluk Kamplar.\n• Amortisman Hesabi: Gunde 5 danisan x 500 TL = 2.500 TL/Gun. 3 Aylik Lisans (10.000 TL) sadece 4 gunde kendini amorti eder!`
+    `• Saglik & Tamamlayici Tip: Tedavi oncesi ve sonrasi biyo-alan artisini kanitlayan 8 sekmeli resmi PDF ciktisi ve akilli saat nabiz dogrulamasi.\n• Spa & Wellness Otelleri: VIP Check-in esnasinda 3 dakikalik aura analizi ve kisisel frekans odasi seansi.\n• Kurumsal Esenlik (Corporate Wellness): Calisan stresini ve zihinsel yorgunlugu sifirlayan MindSpace seanslari ve 7 Gunluk Kamplar.\n• Amortisman Hesabi: Gunde 5 danisan x $50 = $250/Gun. Baslangic & Terapist Paketi ($201 - $302) sadece 1-2 gunde kendini amorti eder!`
   );
   doc.text(doc.splitTextToSize(roiText, pageWidth - 2 * margin - 8), margin + 4, y + 5);
   y += 30;

@@ -68,9 +68,16 @@ import {
   adminCreateDealerDirectly,
   adminAddCreditsToMember,
   getWhatsAppDealerApplicationUrl,
-  auditDealerStatusConsistency,
-  DealerAuditResult
+  getActiveMemberSession,
+  isUserAdmin,
+  activateAdminSession
 } from '../utils/authManager';
+import {
+  getSystemMaintenanceStatus,
+  setSystemMaintenanceMode,
+  subscribeToSystemStatus,
+  SystemMaintenanceState
+} from '../utils/systemStatusManager';
 import { 
   adminGetAllDeviceSessions, 
   adminResetDeviceDemo, 
@@ -92,6 +99,7 @@ import {
   CommissionTransaction, 
   DealerPackage,
   DEFAULT_DEALER_PACKAGES,
+  DEALER_REFERRAL_COMMISSION_RATE,
   getDealerPackages,
   subscribeToDealerPackages,
   adminSaveDealerPackage,
@@ -102,6 +110,10 @@ import {
   adminDeleteReseller, 
   getAllCommissionsAdmin, 
   adminUpdateCommissionStatus,
+  adminUpdateCommissionRecord,
+  adminDeleteCommissionRecord,
+  adminCreateManualCommission,
+  recordDealerReferralCommission,
   adminAdjustDealerCredits,
   adminSetDealerCredits,
   getAllCreditLogsAdmin,
@@ -123,12 +135,10 @@ import {
   DEFAULT_ISSUER_INFO,
   numberToTurkishWords
 } from '../utils/invoiceManager';
-import { signInFirebaseAdmin } from '../lib/firebase';
 import { DealerDetails, ScanResult } from '../types';
 import { ResellerDetailModal } from './ResellerDetailModal';
 import { DigitalInvoiceModal } from './DigitalInvoiceModal';
 import { CampaignsManagerAdminTab } from './CampaignsManagerAdminTab';
-import { MaintenanceControlCard } from './MaintenanceScreen';
 import { 
   downloadInvoicePDF, 
   shareInvoiceViaWhatsAppWithPDF 
@@ -144,18 +154,22 @@ import {
 interface AdminPanelModalProps {
   onClose: () => void;
   onMemberUpdated?: () => void;
-  currentAdmin?: { uid: string; email?: string; fullName?: string } | null;
 }
 
 export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onClose,
   onMemberUpdated,
-  currentAdmin,
 }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() =>
+    isUserAdmin(getActiveMemberSession())
+  );
   const [adminEmailInput, setAdminEmailInput] = useState<string>('psikologabdulkadirkan@gmail.com');
   const [adminPasswordInput, setAdminPasswordInput] = useState<string>('');
   const [loginError, setLoginError] = useState<boolean>(false);
+  const [systemStatus, setSystemStatus] = useState<SystemMaintenanceState>(() =>
+    getSystemMaintenanceStatus()
+  );
+  const [systemToggleLoading, setSystemToggleLoading] = useState<boolean>(false);
 
   // Active Admin Subtab
   const [adminTab, setAdminTab] = useState<'members' | 'packages' | 'resellers' | 'dealers' | 'devices' | 'invoices' | 'campaigns' | 'scans'>('members');
@@ -183,8 +197,8 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
   const [customInvEmail, setCustomInvEmail] = useState<string>('');
   const [customInvAddress, setCustomInvAddress] = useState<string>('');
   const [customInvItemName, setCustomInvItemName] = useState<string>('Yetkili Bayi Lisans & Frekans Tarama Kredi Paketi');
-  const [customInvCredits, setCustomInvCredits] = useState<number>(30);
-  const [customInvGrossAmount, setCustomInvGrossAmount] = useState<number>(4950);
+  const [customInvCredits, setCustomInvCredits] = useState<number>(101);
+  const [customInvGrossAmount, setCustomInvGrossAmount] = useState<number>(101);
   const [customInvSaveLoading, setCustomInvSaveLoading] = useState<boolean>(false);
   const [invoiceToDelete, setInvoiceToDelete] = useState<DigitalInvoice | null>(null);
   const [isDeletingInvoice, setIsDeletingInvoice] = useState<boolean>(false);
@@ -273,29 +287,12 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
   // Dealer Applications & Manual Dealer Addition State
   const [dealerSearch, setDealerSearch] = useState<string>('');
   const [dealerFilter, setDealerFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
-  const [auditResult, setAuditResult] = useState<DealerAuditResult | null>(null);
-  const [auditError, setAuditError] = useState<string | null>(null);
-  const [isAuditing, setIsAuditing] = useState<boolean>(false);
-
-  const runDealerAudit = async () => {
-    setIsAuditing(true);
-    setAuditError(null);
-    try {
-      setAuditResult(await auditDealerStatusConsistency());
-    } catch (err) {
-      console.error('Bayi tutarlılık taraması başarısız:', err);
-      setAuditResult(null);
-      setAuditError('Tarama tamamlanamadı: Firestore okunamadı. Bağlantıyı kontrol edip tekrar deneyin. Bu bir "uyuşmazlık yok" sonucu değildir.');
-    } finally {
-      setIsAuditing(false);
-    }
-  };
   const [selectedDealerUser, setSelectedDealerUser] = useState<UserMember | null>(null);
   const [showApproveDealerModal, setShowApproveDealerModal] = useState<boolean>(false);
   const [showRejectDealerModal, setShowRejectDealerModal] = useState<boolean>(false);
   const [showManualDealerModal, setShowManualDealerModal] = useState<boolean>(false);
   const [dealerApproveCode, setDealerApproveCode] = useState<string>('');
-  const [dealerApproveRate, setDealerApproveRate] = useState<number>(20);
+  const [dealerApproveRate, setDealerApproveRate] = useState<number>(DEALER_REFERRAL_COMMISSION_RATE);
   const [dealerRejectReason, setDealerRejectReason] = useState<string>('');
   const [isDealerProcessing, setIsDealerProcessing] = useState<boolean>(false);
 
@@ -310,8 +307,9 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
   const [manBusinessField, setManBusinessField] = useState<string>('Biyo-Rezonans / Holistik Klinik');
   const [manCredits, setManCredits] = useState<number>(100);
   const [manReferralCode, setManReferralCode] = useState<string>('');
-  const [manCommissionRate, setManCommissionRate] = useState<number>(20);
-  const [manDealerPackageId, setManDealerPackageId] = useState<string>('silver-dealer');
+  const [manCommissionRate, setManCommissionRate] = useState<number>(DEALER_REFERRAL_COMMISSION_RATE);
+  const [manDealerPackageId, setManDealerPackageId] = useState<string>('pkg-603');
+  const [manSponsorResellerId, setManSponsorResellerId] = useState<string>('');
   const [manNotes, setManNotes] = useState<string>('');
   const [manIsProcessing, setManIsProcessing] = useState<boolean>(false);
 
@@ -325,8 +323,8 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
   // Dealer Package Form State
   const [dpFormId, setDpFormId] = useState<string>('');
   const [dpFormName, setDpFormName] = useState<string>('');
-  const [dpFormCredits, setDpFormCredits] = useState<number>(30);
-  const [dpFormPrice, setDpFormPrice] = useState<number>(4950);
+  const [dpFormCredits, setDpFormCredits] = useState<number>(101);
+  const [dpFormPrice, setDpFormPrice] = useState<number>(101);
   const [dpFormPriceText, setDpFormPriceText] = useState<string>('');
   const [dpFormBadge, setDpFormBadge] = useState<string>('');
   const [dpFormPopular, setDpFormPopular] = useState<boolean>(false);
@@ -360,11 +358,11 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
   // Package Form State
   const [pkgFormId, setPkgFormId] = useState<string>('');
   const [pkgFormName, setPkgFormName] = useState<string>('');
-  const [pkgFormCredits, setPkgFormCredits] = useState<number>(30);
+  const [pkgFormCredits, setPkgFormCredits] = useState<number>(101);
   const [pkgFormDurationText, setPkgFormDurationText] = useState<string>('');
   const [pkgFormDays, setPkgFormDays] = useState<string>('30');
   const [pkgFormIsUnlimited, setPkgFormIsUnlimited] = useState<boolean>(false);
-  const [pkgFormPrice, setPkgFormPrice] = useState<string>('4950');
+  const [pkgFormPrice, setPkgFormPrice] = useState<string>('101');
   const [pkgFormPriceText, setPkgFormPriceText] = useState<string>('');
   const [pkgFormBadge, setPkgFormBadge] = useState<string>('');
   const [pkgFormPopular, setPkgFormPopular] = useState<boolean>(false);
@@ -421,7 +419,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
           email: target.email,
           phone: target.dealerDetails?.whatsapp || target.phone || '',
           referralCode: target.dealerDetails?.referralCode || target.referralCode || `AURA-BAYI-${target.uid.slice(0, 4).toUpperCase()}`,
-          commissionRate: target.dealerDetails?.commissionRate || 20,
+          commissionRate: target.dealerDetails?.commissionRate || DEALER_REFERRAL_COMMISSION_RATE,
           bankInfo: {
             bankName: 'Banka Belirtilmedi',
             accountHolder: target.fullName,
@@ -433,8 +431,8 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
           pendingEarnings: 0,
           totalSalesAmount: 0,
           totalReferredUsers: 0,
-          creditsBalance: target.creditsBalance ?? 100,
-          dealerPackageId: target.dealerPackageId || 'silver-dealer',
+          creditsBalance: target.creditsBalance ?? 0,
+          dealerPackageId: target.dealerPackageId || 'pkg-603',
           createdAt: target.createdAt || new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           notes: target.notes || ''
@@ -455,17 +453,33 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
   const [resFormEmail, setResFormEmail] = useState<string>('');
   const [resFormPhone, setResFormPhone] = useState<string>('');
   const [resFormCode, setResFormCode] = useState<string>('');
-  const [resFormRate, setResFormRate] = useState<string>('20');
+  const [resFormRate, setResFormRate] = useState<string>(String(DEALER_REFERRAL_COMMISSION_RATE));
   const [resFormStatus, setResFormStatus] = useState<'active' | 'pending' | 'suspended'>('active');
   const [resFormBankName, setResFormBankName] = useState<string>('');
   const [resFormAccountHolder, setResFormAccountHolder] = useState<string>('');
   const [resFormIban, setResFormIban] = useState<string>('');
   const [resFormNotes, setResFormNotes] = useState<string>('');
 
-  // Commissions filters
+  // Commissions filters & management modals
   const [commSearch, setCommSearch] = useState<string>('');
   const [commFilterStatus, setCommFilterStatus] = useState<'all' | 'pending' | 'approved' | 'paid' | 'rejected'>('all');
   const [commFilterReseller, setCommFilterReseller] = useState<string>('all');
+  const [editingCommission, setEditingCommission] = useState<CommissionTransaction | null>(null);
+  const [editCommAmount, setEditCommAmount] = useState<string>('0');
+  const [editCommRate, setEditCommRate] = useState<string>(String(DEALER_REFERRAL_COMMISSION_RATE));
+  const [editCommCommissionAmount, setEditCommCommissionAmount] = useState<string>('0');
+  const [editCommStatus, setEditCommStatus] = useState<'pending' | 'approved' | 'paid' | 'rejected'>('approved');
+  const [editCommNotes, setEditCommNotes] = useState<string>('');
+  const [isSavingCommission, setIsSavingCommission] = useState<boolean>(false);
+
+  const [showManualCommissionModal, setShowManualCommissionModal] = useState<boolean>(false);
+  const [manCommResellerId, setManCommResellerId] = useState<string>('');
+  const [manCommBuyerName, setManCommBuyerName] = useState<string>('');
+  const [manCommPackageName, setManCommPackageName] = useState<string>('Bayi Ekleme (%40) Komisyonu');
+  const [manCommAmount, setManCommAmount] = useState<string>('603');
+  const [manCommRate, setManCommRate] = useState<string>(String(DEALER_REFERRAL_COMMISSION_RATE));
+  const [manCommStatus, setManCommStatus] = useState<'pending' | 'approved' | 'paid'>('approved');
+  const [manCommNotes, setManCommNotes] = useState<string>('');
 
   useEffect(() => {
     const unsub = subscribeToMembershipPackages((list) => {
@@ -512,7 +526,15 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
       });
       setSelectedScanIds(prev => new Set([...Array.from(prev)].filter(id => list.some(s => s.id === id))));
     });
+    const unsubSystemStatus = subscribeToSystemStatus((st) => {
+      setSystemStatus(st);
+    });
+    const handleCommissionsSync = () => {
+      getAllCommissionsAdmin().then(setCommissions).catch(() => {});
+    };
+    window.addEventListener('aurabio_commissions_updated', handleCommissionsSync);
     return () => {
+      window.removeEventListener('aurabio_commissions_updated', handleCommissionsSync);
       unsub();
       unsubDp();
       unsubOrders();
@@ -520,6 +542,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
       unsubResellers();
       unsubCreditLogs();
       unsubScans();
+      unsubSystemStatus();
     };
   }, []);
 
@@ -677,8 +700,8 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setCustomInvEmail('');
     setCustomInvAddress('');
     setCustomInvItemName('Yetkili Bayi Lisans & Frekans Tarama Kredi Paketi');
-    setCustomInvCredits(30);
-    setCustomInvGrossAmount(4950);
+    setCustomInvCredits(101);
+    setCustomInvGrossAmount(101);
   };
 
   const handleSaveCustomInvoice = async (e: React.FormEvent) => {
@@ -759,14 +782,14 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setIsCreatingDealerPkg(true);
     setDpFormId(`pkg_dealer_${Date.now()}`);
     setDpFormName('');
-    setDpFormCredits(30);
-    setDpFormPrice(4950);
-    setDpFormPriceText('4.950 $');
+    setDpFormCredits(101);
+    setDpFormPrice(101);
+    setDpFormPriceText('$101');
     setDpFormBadge('YENİ');
     setDpFormPopular(false);
     setDpFormTargetAudience('');
-    setDpFormUnitCostText('');
-    setDpFormFeaturesText('Tarama Kredisi\nBayi Paneli Erişimi\nÖzel Davet Linki');
+    setDpFormUnitCostText('1,00 $ / Seans');
+    setDpFormFeaturesText('101 Seans Kredisi\nBayi Paneli Erişimi\nÖzel Davet Linki');
   };
 
   const handleOpenEditDealerPkg = (pkg: DealerPackage) => {
@@ -774,9 +797,9 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setIsCreatingDealerPkg(false);
     setDpFormId(pkg.id);
     setDpFormName(pkg.name);
-    setDpFormCredits(pkg.scanCredits || 30);
+    setDpFormCredits(pkg.scanCredits || 101);
     setDpFormPrice(pkg.price || 0);
-    setDpFormPriceText(pkg.priceText || `${pkg.price} $`);
+    setDpFormPriceText(pkg.priceText || `$${pkg.price.toLocaleString('tr-TR')}`);
     setDpFormBadge(pkg.badge || '');
     setDpFormPopular(Boolean(pkg.popular));
     setDpFormTargetAudience(pkg.targetAudience || '');
@@ -799,19 +822,19 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
 
     const priceNum = Number(dpFormPrice) || 0;
     const creditsNum = Number(dpFormCredits) || 1;
-    const unitPrice = Math.round(priceNum / (creditsNum || 1));
+    const unitPrice = (priceNum / (creditsNum || 1)).toFixed(2).replace('.', ',');
 
     const finalPkg: DealerPackage = {
       id: dpFormId.trim() || `pkg_dealer_${Date.now()}`,
       name: dpFormName.trim(),
       scanCredits: creditsNum,
       price: priceNum,
-      priceText: dpFormPriceText.trim() || `${priceNum.toLocaleString('tr-TR')} $`,
+      priceText: dpFormPriceText.trim() || `$${priceNum.toLocaleString('tr-TR')}`,
       badge: dpFormBadge.trim(),
       popular: dpFormPopular,
       targetAudience: dpFormTargetAudience.trim() || 'Bayilik & Frekans Terapistleri',
-      unitCostText: dpFormUnitCostText.trim() || `${unitPrice} $ / Seans Maliyeti`,
-      features: features.length > 0 ? features : [`${creditsNum} Adet Tarama & Seans Kredisi`, 'Bayi Paneli & Raporlama']
+      unitCostText: dpFormUnitCostText.trim() || `${unitPrice} $ / Seans`,
+      features: features.length > 0 ? features : [`${creditsNum} Seans Kredisi`, 'Bayi Paneli & Raporlama']
     };
 
     const ok = await adminSaveDealerPackage(finalPkg);
@@ -859,8 +882,9 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setManBusinessField('Biyo-Rezonans / Holistik Klinik');
     setManCredits(100);
     setManReferralCode(`AURA-BAYI-${Math.floor(1000 + Math.random() * 9000)}`);
-    setManCommissionRate(20);
-    setManDealerPackageId('silver-dealer');
+    setManCommissionRate(DEALER_REFERRAL_COMMISSION_RATE);
+    setManDealerPackageId('pkg-603');
+    setManSponsorResellerId('');
     setManNotes('');
     setShowManualDealerModal(true);
   };
@@ -879,6 +903,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
 
     setManIsProcessing(true);
     try {
+      const sponsorObj = manSponsorResellerId ? resellers.find(r => r.uid === manSponsorResellerId) : undefined;
       const res = await adminCreateDealerDirectly({
         fullName: manFullName.trim(),
         email: manEmail.trim(),
@@ -890,15 +915,21 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
         businessField: manBusinessField.trim(),
         initialCredits: Number(manCredits) || 30,
         customReferralCode: manReferralCode.trim().toUpperCase(),
-        commissionRate: Number(manCommissionRate) || 20,
+        commissionRate: Number(manCommissionRate) || DEALER_REFERRAL_COMMISSION_RATE,
         dealerPackageId: manDealerPackageId,
+        sponsorResellerId: sponsorObj?.uid || undefined,
+        referredByCode: sponsorObj?.referralCode || undefined,
         notes: manNotes.trim(),
       });
 
       if (res.success) {
         setShowManualDealerModal(false);
-        setActionSuccessMsg(`Onaylı Bayi Hesabı Açıldı: ${manFullName} (${res.referralCode})`);
-        setTimeout(() => setActionSuccessMsg(null), 4000);
+        setActionSuccessMsg(
+          sponsorObj
+            ? `Onaylı Bayi Hesabı Açıldı: ${manFullName} (${res.referralCode}) — Üst bayi ${sponsorObj.resellerName} için %${sponsorObj.commissionRate || DEALER_REFERRAL_COMMISSION_RATE} komisyon işlendi.`
+            : `Onaylı Bayi Hesabı Açıldı: ${manFullName} (${res.referralCode})`
+        );
+        setTimeout(() => setActionSuccessMsg(null), 5000);
         await loadMembers();
         if (onMemberUpdated) onMemberUpdated();
       } else {
@@ -911,19 +942,33 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     }
   };
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (verifyAdminCredentials(adminEmailInput, adminPasswordInput) || verifyAdminCredentials(adminPasswordInput)) {
-      if (adminPasswordInput === ADMIN_PASSWORD) {
-        const normalizedEmail = adminEmailInput.trim().toLowerCase();
-        const firebaseEmail = ADMIN_EMAILS.includes(normalizedEmail) ? normalizedEmail : ADMIN_EMAILS[0];
-        await signInFirebaseAdmin(firebaseEmail, adminPasswordInput);
-      }
+      activateAdminSession(adminEmailInput);
       setIsAuthenticated(true);
       setLoginError(false);
       loadMembers();
+      if (onMemberUpdated) onMemberUpdated();
     } else {
       setLoginError(true);
+    }
+  };
+
+  const handleToggleSystemLock = async () => {
+    setSystemToggleLoading(true);
+    try {
+      const nextStopped = !systemStatus.isStopped;
+      const updated = await setSystemMaintenanceMode(nextStopped, adminEmailInput || 'Sistem Yöneticisi');
+      setSystemStatus(updated);
+      setActionSuccessMsg(
+        nextStopped
+          ? 'Sistem durduruldu! Tüm ziyaretçilere "Tüm Sistem Güncelleniyor" ekranı gösteriliyor; yalnızca yetkili yönetici işlem yapabilir.'
+          : 'Sistem tekrar aktif edildi! Tüm kullanıcılar sorunsuz şekilde devam edebilir.'
+      );
+      setTimeout(() => setActionSuccessMsg(null), 5000);
+    } finally {
+      setSystemToggleLoading(false);
     }
   };
 
@@ -955,7 +1000,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
   const handleOpenResellerCreditModal = (r: Reseller, action: 'add' | 'deduct' | 'set' = 'add') => {
     setCreditModalReseller(r);
     setCreditModalActionType(action);
-    setCreditModalAmount(action === 'set' ? (r.creditsBalance ?? 100).toString() : '30');
+    setCreditModalAmount(action === 'set' ? (r.creditsBalance ?? 0).toString() : '30');
     setCreditModalReason(
       action === 'add' ? 'Yetkili Bayi Satın Alma / Manuel Kredi Yükleme' :
       action === 'deduct' ? 'Manuel Kredi Düzeltmesi / İade' : 'Yönetici Doğrudan Bakiye Güncellemesi'
@@ -1012,7 +1057,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setResFormEmail('');
     setResFormPhone('');
     setResFormCode(`AURA-BAYI-${Math.floor(1000 + Math.random() * 9000)}`);
-    setResFormRate('20');
+    setResFormRate(String(DEALER_REFERRAL_COMMISSION_RATE));
     setResFormStatus('active');
     setResFormBankName('');
     setResFormAccountHolder('');
@@ -1028,7 +1073,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setResFormEmail(reseller.email);
     setResFormPhone(reseller.phone || '');
     setResFormCode(reseller.referralCode);
-    setResFormRate(String(reseller.commissionRate || 20));
+    setResFormRate(String(reseller.commissionRate || DEALER_REFERRAL_COMMISSION_RATE));
     setResFormStatus(reseller.status);
     setResFormBankName(reseller.bankInfo?.bankName || '');
     setResFormAccountHolder(reseller.bankInfo?.accountHolder || reseller.resellerName);
@@ -1050,7 +1095,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
       email: resFormEmail.trim(),
       phone: resFormPhone.trim(),
       referralCode: resFormCode.trim().toUpperCase(),
-      commissionRate: Math.max(1, Math.min(100, Number(resFormRate) || 20)),
+      commissionRate: Math.max(1, Math.min(100, Number(resFormRate) || DEALER_REFERRAL_COMMISSION_RATE)),
       status: resFormStatus,
       bankInfo: {
         bankName: resFormBankName.trim(),
@@ -1101,7 +1146,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
 
   const handleUpdateCommissionStatus = async (
     transactionId: string, 
-    newStatus: 'approved' | 'paid' | 'rejected', 
+    newStatus: 'pending' | 'approved' | 'paid' | 'rejected', 
     note?: string
   ) => {
     try {
@@ -1111,7 +1156,9 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
           newStatus === 'paid' 
             ? 'Komisyon ödendi olarak işaretlendi ve bayi bakiyesine yansıtıldı.'
             : newStatus === 'approved'
-            ? 'Komisyon onaylandı.'
+            ? 'Komisyon onaylandı ve sponsor bayi bakiyesine eklendi.'
+            : newStatus === 'pending'
+            ? 'Komisyon bekleyen durumuna alındı.'
             : 'Komisyon reddedildi.'
         );
         await loadResellersAndCommissions();
@@ -1119,6 +1166,91 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
       }
     } catch (e: any) {
       alert('Komisyon durumu güncellenirken hata: ' + (e?.message || ''));
+    }
+  };
+
+  const handleOpenEditCommission = (c: CommissionTransaction) => {
+    setEditingCommission(c);
+    setEditCommAmount(String(c.amount || 0));
+    setEditCommRate(String(c.commissionRate || c.rate || DEALER_REFERRAL_COMMISSION_RATE));
+    setEditCommCommissionAmount(String(c.commissionAmount || 0));
+    setEditCommStatus(c.status);
+    setEditCommNotes(c.notes || '');
+  };
+
+  const handleSaveEditedCommission = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCommission) return;
+    setIsSavingCommission(true);
+    try {
+      const ok = await adminUpdateCommissionRecord(editingCommission.transactionId, {
+        amount: Number(editCommAmount) || 0,
+        commissionRate: Number(editCommRate) || DEALER_REFERRAL_COMMISSION_RATE,
+        commissionAmount: Number(editCommCommissionAmount) || 0,
+        status: editCommStatus,
+        notes: editCommNotes.trim(),
+      });
+      if (ok) {
+        setEditingCommission(null);
+        setActionSuccessMsg('Komisyon kaydı güncellendi ve sponsor bayi bakiyesi yeniden hesaplandı.');
+        await loadResellersAndCommissions();
+        setTimeout(() => setActionSuccessMsg(null), 4000);
+      } else {
+        alert('Komisyon kaydı güncellenemedi.');
+      }
+    } finally {
+      setIsSavingCommission(false);
+    }
+  };
+
+  const handleDeleteCommission = async (c: CommissionTransaction) => {
+    if (!window.confirm(`${c.transactionId} kodlu ($${c.commissionAmount}) komisyon kaydını silmek istediğinize emin misiniz?`)) return;
+    const ok = await adminDeleteCommissionRecord(c.transactionId);
+    if (ok) {
+      setActionSuccessMsg(`${c.transactionId} komisyon kaydı silindi ve bayi bakiyesi güncellendi.`);
+      await loadResellersAndCommissions();
+      setTimeout(() => setActionSuccessMsg(null), 3500);
+    }
+  };
+
+  const handleOpenManualCommission = () => {
+    setManCommResellerId(resellers[0]?.uid || '');
+    setManCommBuyerName('');
+    setManCommPackageName('Bayi Ekleme (%40) Komisyonu');
+    setManCommAmount('603');
+    setManCommRate(String(DEALER_REFERRAL_COMMISSION_RATE));
+    setManCommStatus('approved');
+    setManCommNotes('');
+    setShowManualCommissionModal(true);
+  };
+
+  const handleSubmitManualCommission = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manCommResellerId) {
+      alert('Lütfen komisyon alacak bayiyi seçiniz.');
+      return;
+    }
+    setIsSavingCommission(true);
+    try {
+      const created = await adminCreateManualCommission({
+        resellerId: manCommResellerId,
+        buyerName: manCommBuyerName.trim() || 'Eklenen Bayi',
+        packageName: manCommPackageName.trim() || 'Bayi Ekleme Primi',
+        amount: Number(manCommAmount) || 0,
+        commissionRate: Number(manCommRate) || DEALER_REFERRAL_COMMISSION_RATE,
+        status: manCommStatus,
+        notes: manCommNotes.trim() || undefined,
+      });
+      if (created) {
+        setShowManualCommissionModal(false);
+        setActionSuccessMsg(`${created.resellerName} bayisine +$${created.commissionAmount.toLocaleString('tr-TR')} (%${created.commissionRate}) komisyon tanımlandı.`);
+        await loadResellersAndCommissions();
+        setTimeout(() => setActionSuccessMsg(null), 4500);
+      } else {
+        alert('Komisyon kaydı oluşturulamadı.');
+      }
+    } finally {
+      setIsSavingCommission(false);
     }
   };
 
@@ -1194,7 +1326,23 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     const res = await adminAddCreditsToMember(member.uid, credits);
     if (res.success) {
       await adminSetMemberAccess(member.uid, true, null);
-      setActionSuccessMsg(`Sipariş Onaylandı: ${member.fullName} hesabına +${credits} Seans Kredisi tanımlandı (${price.toLocaleString('tr-TR')} $).`);
+      if ((member.role === 'dealer' || member.isDealerRequested) && (member.resellerId || member.referredByCode) && price > 0) {
+        await recordDealerReferralCommission({
+          buyerUid: member.uid,
+          buyerName: member.dealerDetails?.companyName || member.fullName,
+          buyerEmail: member.email,
+          buyerPackageId: member.dealerPackageId,
+          packageName: member.selectedPackage || `${credits} Seans Paketi`,
+          amount: price,
+          orderId: member.initialPackageCredited !== true ? `INIT-${member.uid}` : `CART-${member.uid}-${Date.now()}`,
+          sponsorResellerId: member.resellerId,
+          referredByCode: member.referredByCode,
+          status: 'approved',
+          commissionType: 'dealer_referral',
+        });
+      }
+      await loadResellersAndCommissions();
+      setActionSuccessMsg(`Sipariş Onaylandı: ${member.fullName} hesabına +${credits} Seans Kredisi tanımlandı ($${price.toLocaleString('tr-TR')}).`);
       loadMembers();
       if (onMemberUpdated) onMemberUpdated();
       setTimeout(() => setActionSuccessMsg(null), 4000);
@@ -1257,12 +1405,12 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setIsCreatingNewPackage(false);
     setPkgFormId(pkg.id);
     setPkgFormName(pkg.name);
-    setPkgFormCredits(pkg.scanCredits || 30);
+    setPkgFormCredits(pkg.scanCredits || 101);
     setPkgFormDurationText(pkg.durationText || '');
     setPkgFormIsUnlimited(pkg.days === null && !pkg.isDemo);
     setPkgFormDays(pkg.days ? pkg.days.toString() : '');
     setPkgFormPrice(pkg.price.toString());
-    setPkgFormPriceText(pkg.priceText || `${pkg.price.toLocaleString('tr-TR')} $`);
+    setPkgFormPriceText(pkg.priceText || `$${pkg.price.toLocaleString('tr-TR')}`);
     setPkgFormBadge(pkg.badge || '');
     setPkgFormPopular(Boolean(pkg.popular));
     setPkgFormIsDemo(Boolean(pkg.isDemo));
@@ -1277,18 +1425,18 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     const newId = `pkg-bayi-${Date.now().toString().slice(-4)}`;
     setPkgFormId(newId);
     setPkgFormName('');
-    setPkgFormCredits(30);
-    setPkgFormDurationText('30 Seans Kredisi');
+    setPkgFormCredits(101);
+    setPkgFormDurationText('101 Seans Kredisi (1,00 $ / Seans)');
     setPkgFormIsUnlimited(true);
     setPkgFormDays('30');
-    setPkgFormPrice('4950');
-    setPkgFormPriceText('4.950 $');
+    setPkgFormPrice('101');
+    setPkgFormPriceText('$101');
     setPkgFormBadge('YENİ');
     setPkgFormPopular(false);
     setPkgFormIsDemo(false);
     setPkgFormTargetAudience('Frekans Terapistleri & Bayiler');
-    setPkgFormUnitCostText('165 $ / Seans');
-    setPkgFormFeaturesText('30 Adet Tarama & Seans Kredisi\nCanlı Frekans Yüklemesi & PDF Raporu\nBayi Paneli & Raporlama');
+    setPkgFormUnitCostText('1,00 $ / Seans');
+    setPkgFormFeaturesText('101 Seans Kredisi\nCanlı Frekans Yüklemesi & PDF Raporu\nBayi Paneli & Raporlama');
   };
 
   const handleSavePackageSubmit = async (e: React.FormEvent) => {
@@ -1301,7 +1449,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
 
     const priceNum = parseFloat(pkgFormPrice) || 0;
     const creditsNum = parseInt(pkgFormCredits.toString(), 10) || 1;
-    const unitPrice = Math.round(priceNum / (creditsNum || 1));
+    const unitPrice = (priceNum / (creditsNum || 1)).toFixed(2).replace('.', ',');
     const featuresList = pkgFormFeaturesText
       .split('\n')
       .map(f => f.trim())
@@ -1311,10 +1459,10 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
       id: pkgFormId || `pkg-${Date.now()}`,
       name: pkgFormName.trim(),
       scanCredits: creditsNum,
-      durationText: pkgFormDurationText.trim() || `${creditsNum} Seans Kredisi (${unitPrice} $/Seans)`,
+      durationText: pkgFormDurationText.trim() || `${creditsNum} Seans Kredisi (${unitPrice} $ / Seans)`,
       days: null,
       price: priceNum,
-      priceText: pkgFormPriceText.trim() || (priceNum === 0 ? '0 $ (Ücretsiz)' : `${priceNum.toLocaleString('tr-TR')} $`),
+      priceText: pkgFormPriceText.trim() || (priceNum === 0 ? '$0 (Ücretsiz)' : `$${priceNum.toLocaleString('tr-TR')}`),
       badge: pkgFormBadge.trim() || undefined,
       popular: pkgFormPopular,
       isDemo: pkgFormIsDemo,
@@ -1331,7 +1479,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
         name: updatedPkg.name,
         scanCredits: creditsNum,
         price: priceNum,
-        priceText: updatedPkg.priceText || `${priceNum.toLocaleString('tr-TR')} $`,
+        priceText: updatedPkg.priceText || `$${priceNum.toLocaleString('tr-TR')}`,
         badge: updatedPkg.badge,
         popular: updatedPkg.popular,
         targetAudience: updatedPkg.targetAudience,
@@ -1374,7 +1522,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
       const ok = await adminResetMembershipPackages();
       await adminResetDealerPackages();
       if (ok) {
-        setActionSuccessMsg('Tüm paketler 5 Kredili Bayilik Paketi standardına sıfırlandı.');
+        setActionSuccessMsg('Tüm paketler 14 Standart USD Paketi listesine sıfırlandı.');
         setTimeout(() => setActionSuccessMsg(null), 3500);
       }
     } finally {
@@ -1394,7 +1542,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     setSelectedDealerUser(user);
     const suggestedCode = `AURA-BAYI-${Math.floor(1000 + Math.random() * 9000)}`;
     setDealerApproveCode(suggestedCode);
-    setDealerApproveRate(20);
+    setDealerApproveRate(DEALER_REFERRAL_COMMISSION_RATE);
     setShowApproveDealerModal(true);
   };
 
@@ -1402,7 +1550,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
     if (!selectedDealerUser) return;
     setIsDealerProcessing(true);
     try {
-      const res = await adminApproveDealer(selectedDealerUser.uid, dealerApproveCode, Number(dealerApproveRate) || 20);
+      const res = await adminApproveDealer(selectedDealerUser.uid, dealerApproveCode, Number(dealerApproveRate) || DEALER_REFERRAL_COMMISSION_RATE);
       if (res.success) {
         setActionSuccessMsg(`${selectedDealerUser.fullName} bayilik başvurusu ONAYLANDI (${dealerApproveCode} kodu atandı).`);
         setShowApproveDealerModal(false);
@@ -1477,40 +1625,81 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/90 backdrop-blur-md overflow-y-auto animate-fade-in">
-      <div className="relative w-full max-w-5xl bg-slate-900 border border-emerald-500/40 rounded-3xl shadow-2xl shadow-emerald-950/60 overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/90 backdrop-blur-md overflow-y-auto animate-fade-in">
+      <div className="relative w-full max-w-5xl bg-slate-900 border border-emerald-500/40 rounded-2xl sm:rounded-3xl shadow-2xl shadow-emerald-950/60 overflow-hidden flex flex-col max-h-[92dvh] overflow-x-hidden">
         
         {/* Header */}
-        <div className="px-6 py-4 bg-slate-950/95 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center shadow-inner">
+        <div className="px-3.5 sm:px-6 py-3.5 sm:py-4 bg-slate-950/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center shadow-inner shrink-0">
               <ShieldCheck className="w-5 h-5 text-emerald-400" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-100">Yönetici Paneli (Üye & Paket Yönetimi)</h2>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-lg font-bold text-slate-100 truncate">Yönetici Paneli</h2>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold whitespace-nowrap">
                   Canlı Firestore
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
-                Yönetici: <strong className="text-emerald-300">Sistem Yöneticisi</strong> ({BANK_INFO.bankName} - IBAN: TR32...775122)
+              <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+                Yönetici: <strong className="text-emerald-300">Sistem Yöneticisi</strong>
               </p>
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={handleToggleSystemLock}
+                disabled={systemToggleLoading}
+                className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition-all cursor-pointer shadow-sm active:scale-95 whitespace-nowrap ${
+                  systemStatus.isStopped
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-400/60 shadow-emerald-950/60'
+                    : 'bg-rose-600 hover:bg-rose-500 text-white border-rose-400/60 shadow-rose-950/60'
+                }`}
+                title={
+                  systemStatus.isStopped
+                    ? 'Güncelleme bittiyse sistemi tüm kullanıcılar için tekrar aktif et'
+                    : 'Tüm sistemi güncelleme moduna al ve yetkisiz kullanıcılara kilitle'
+                }
+              >
+                {systemToggleLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Power className="w-4 h-4" />
+                )}
+                <span>{systemStatus.isStopped ? 'Sistemi Aktif Et' : 'Sistemi Durdur'}</span>
+              </button>
+            )}
+
+            <button
+              onClick={onClose}
+              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {isAuthenticated && (
-          <MaintenanceControlCard
-            updatedBy={currentAdmin ? `${currentAdmin.uid} (${currentAdmin.email || currentAdmin.fullName || 'yönetici'})` : 'yerel-yonetici'}
-          />
+        {/* System Maintenance Active Notice inside Admin Panel */}
+        {isAuthenticated && systemStatus.isStopped && (
+          <div className="px-6 py-2.5 bg-rose-950/70 border-b border-rose-500/40 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-200 shrink-0">
+            <div className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>
+                Sistem şu anda kilitli: Tüm kullanıcılara &ldquo;Tüm Sistem Güncelleniyor&rdquo; mesajı gösteriliyor. Sadece yetkili yönetici işlem yapabilir.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleToggleSystemLock}
+              disabled={systemToggleLoading}
+              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Sistemi Aktif Et
+            </button>
+          </div>
         )}
 
         {/* Tab Switcher if Authenticated */}
@@ -1873,7 +2062,11 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     filteredMembers.map((member) => {
                       const access = checkMemberAccess(member);
 
-                      const memberCart = member.cart || [{ packageId: member.selectedPackage || 'silver-dealer', quantity: 1 }];
+                      const memberCart = Array.isArray(member.cart)
+                        ? member.cart
+                        : !member.initialPackageCredited && member.selectedPackage
+                        ? [{ packageId: member.selectedPackage, quantity: 1 }]
+                        : [];
                       let cartTotalPrice = 0;
                       let cartTotalCredits = 0;
 
@@ -1887,7 +2080,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                         return `${c.quantity}x ${p.name}`;
                       }).filter(Boolean);
 
-                      const currentCredits = member.creditsBalance ?? (access.isAllowed ? 100 : 0);
+                      const currentCredits = member.creditsBalance ?? 0;
 
                       return (
                         <div
@@ -1928,7 +2121,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
 
                                 <span className="px-2.5 py-0.5 rounded-full bg-teal-500/10 text-teal-300 border border-teal-500/20 text-[10px] font-semibold flex items-center gap-1">
                                   <ShoppingCart className="w-3 h-3 text-teal-400" />
-                                  <span>Sepet: <strong>{cartBadges.join(', ')} ({cartTotalPrice.toLocaleString('tr-TR')} $ • +{cartTotalCredits} Kredi)</strong></span>
+                                  <span>Sepet: <strong>{cartBadges.join(', ')} (${cartTotalPrice.toLocaleString('tr-TR')} • +{cartTotalCredits} Kredi)</strong></span>
                                 </span>
 
                                 <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold flex items-center gap-1">
@@ -1971,7 +2164,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                   className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-[11px] font-extrabold shadow-sm flex items-center gap-1 cursor-pointer"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
-                                  <span>Sepet Siparişini Onayla (+{cartTotalCredits} Kredi • {cartTotalPrice.toLocaleString('tr-TR')} $)</span>
+                                  <span>Sepet Siparişini Onayla (+{cartTotalCredits} Kredi • ${cartTotalPrice.toLocaleString('tr-TR')})</span>
                                 </button>
                               )}
 
@@ -2098,10 +2291,10 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       onClick={handleResetPackages}
                       disabled={pkgSaveLoading}
                       className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                      title="Varsayılan 5 Kademeli Kredili Bayilik Paketlerine Sıfırla"
+                      title="Varsayılan 14 Standart USD Paketine Sıfırla"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Standart Paketlere Sıfırla</span>
+                      <span>14 USD Paketine Sıfırla</span>
                     </button>
 
                     <button
@@ -2152,7 +2345,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                 <span>{pkg.scanCredits || 30} Seans Kredisi</span>
                               </div>
                               <div className="flex items-center gap-2 text-slate-400 text-xs font-mono">
-                                <span className="font-bold text-slate-200">{pkg.priceText || `${pkg.price.toLocaleString('tr-TR')} $`}</span>
+                                <span className="font-bold text-slate-200">{pkg.priceText || `$${pkg.price.toLocaleString('tr-TR')}`}</span>
                                 {pkg.unitCostText && (
                                   <span className="text-teal-400 text-[11px]">({pkg.unitCostText})</span>
                                 )}
@@ -2228,7 +2421,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       <Coins className="w-4 h-4 text-emerald-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-black text-emerald-400 font-mono">
-                      {resellers.reduce((sum, r) => sum + (r.creditsBalance ?? 100), 0)} <span className="text-xs font-sans text-emerald-300">Seans</span>
+                      {resellers.reduce((sum, r) => sum + (r.creditsBalance ?? 0), 0)} <span className="text-xs font-sans text-emerald-300">Seans</span>
                     </div>
                     <div className="text-[10px] text-emerald-300/80">
                       Bayilerin sistemdeki kullanılabilir kredisi
@@ -2241,7 +2434,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       <TrendingUp className="w-4 h-4 text-teal-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-teal-300 font-mono">
-                      {resellers.reduce((sum, r) => sum + (r.totalSalesAmount || 0), 0).toLocaleString('tr-TR')} $
+                      ${resellers.reduce((sum, r) => sum + (r.totalSalesAmount || 0), 0).toLocaleString('tr-TR')}
                     </div>
                     <div className="text-[10px] text-slate-500">
                       Bayiler üzerinden gerçekleşen satışlar
@@ -2254,10 +2447,10 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       <Award className="w-4 h-4 text-emerald-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-emerald-300 font-mono">
-                      {resellers.reduce((sum, r) => sum + (r.totalEarnings || 0), 0).toLocaleString('tr-TR')} $
+                      ${resellers.reduce((sum, r) => sum + (r.totalEarnings || 0), 0).toLocaleString('tr-TR')}
                     </div>
                     <div className="text-[10px] text-emerald-400/80">
-                      Ödenen: {resellers.reduce((sum, r) => sum + (r.paidEarnings || 0), 0).toLocaleString('tr-TR')} $
+                      Ödenen: ${resellers.reduce((sum, r) => sum + (r.paidEarnings || 0), 0).toLocaleString('tr-TR')}
                     </div>
                   </div>
 
@@ -2267,7 +2460,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       <Clock className="w-4 h-4 text-amber-400" />
                     </div>
                     <div className="text-xl sm:text-2xl font-bold text-amber-300 font-mono">
-                      {commissions.filter(c => c.status === 'pending').reduce((sum, c) => sum + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')} $
+                      ${commissions.filter(c => c.status === 'pending').reduce((sum, c) => sum + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')}
                     </div>
                     <div className="text-[10px] text-amber-400/80">
                       {commissions.filter(c => c.status === 'pending').length} Onay Bekleyen İşlem
@@ -2301,7 +2494,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       <Coins className="w-3.5 h-3.5 text-emerald-400" />
                       <span>Bayi Kredi Kullanımı & Havuz Yönetimi</span>
                       <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-300 rounded-full text-[10px] font-mono font-bold border border-emerald-500/40">
-                        {resellers.reduce((sum, r) => sum + (r.creditsBalance ?? 100), 0)} Kredi
+                        {resellers.reduce((sum, r) => sum + (r.creditsBalance ?? 0), 0)} Kredi
                       </span>
                     </button>
 
@@ -2399,6 +2592,11 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                     <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold">
                                       {r.referralCode}
                                     </span>
+                                    {r.referredByCode && (
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-mono font-bold">
+                                        Üst Bayi: {r.referredByCode}
+                                      </span>
+                                    )}
                                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                       r.status === 'active' 
                                         ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
@@ -2447,7 +2645,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                   <div>
                                     <span className="text-[10px] text-slate-400 block font-medium">Kalan Seans Kredisi</span>
                                     <span className="text-sm font-black font-mono text-emerald-400">
-                                      {r.creditsBalance ?? 100} <span className="text-[11px] font-sans font-bold text-slate-300">Seans</span>
+                                      {r.creditsBalance ?? 0} <span className="text-[11px] font-sans font-bold text-slate-300">Seans</span>
                                     </span>
                                   </div>
                                 </div>
@@ -2469,16 +2667,16 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                 title="Detayları İncele"
                               >
                                 <div>
-                                  <span className="text-[10px] text-slate-500 block">Komisyon Oranı</span>
-                                  <span className="text-xs font-bold text-emerald-400">%{r.commissionRate || 20}</span>
+                                  <span className="text-[10px] text-slate-500 block">Bayi Ekleme Oranı</span>
+                                  <span className="text-xs font-bold text-emerald-400">%{r.commissionRate || DEALER_REFERRAL_COMMISSION_RATE}</span>
                                 </div>
                                 <div>
                                   <span className="text-[10px] text-slate-500 block">Toplam Ciro</span>
-                                  <span className="text-xs font-bold text-slate-200">{(r.totalSalesAmount || 0).toLocaleString('tr-TR')} $</span>
+                                  <span className="text-xs font-bold text-slate-200">${(r.totalSalesAmount || 0).toLocaleString('tr-TR')}</span>
                                 </div>
                                 <div>
                                   <span className="text-[10px] text-slate-500 block">Toplam Komisyon</span>
-                                  <span className="text-xs font-bold text-teal-300">{(r.totalEarnings || 0).toLocaleString('tr-TR')} $</span>
+                                  <span className="text-xs font-bold text-teal-300">${(r.totalEarnings || 0).toLocaleString('tr-TR')}</span>
                                 </div>
                               </div>
 
@@ -2554,7 +2752,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                         <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800">
                           <span className="text-[11px] text-slate-400 block font-medium">Toplam Kalan Bayi Kredisi</span>
                           <span className="text-2xl font-black font-mono text-emerald-400">
-                            {resellers.reduce((sum, r) => sum + (r.creditsBalance ?? 100), 0)}
+                            {resellers.reduce((sum, r) => sum + (r.creditsBalance ?? 0), 0)}
                           </span>
                           <span className="text-[10px] text-slate-500 block">Sistemdeki Aktif Havuz</span>
                         </div>
@@ -2578,7 +2776,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                         <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800">
                           <span className="text-[11px] text-slate-400 block font-medium">Kritik Seviye (&lt;10 Kredi)</span>
                           <span className="text-2xl font-black font-mono text-rose-400">
-                            {resellers.filter(r => (r.creditsBalance ?? 100) < 10).length}
+                            {resellers.filter(r => (r.creditsBalance ?? 0) < 10).length}
                           </span>
                           <span className="text-[10px] text-slate-500 block">Kredisi Azalan Bayiler</span>
                         </div>
@@ -2644,14 +2842,14 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                     (r.email || '').toLowerCase().includes(q);
                                   if (!match) return false;
                                 }
-                                const cred = r.creditsBalance ?? 100;
+                                const cred = r.creditsBalance ?? 0;
                                 if (dealerCreditFilter === 'low') return cred < 10;
                                 if (dealerCreditFilter === 'medium') return cred >= 10 && cred <= 50;
                                 if (dealerCreditFilter === 'high') return cred > 50;
                                 return true;
                               })
                               .map(r => {
-                                const cred = r.creditsBalance ?? 100;
+                                const cred = r.creditsBalance ?? 0;
                                 const isLow = cred < 10;
                                 const isZero = cred === 0;
 
@@ -2919,40 +3117,98 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                 {/* RESELLERS SUBVIEW: COMMISSIONS TABLE & APPROVAL */}
                 {resellerSubView === 'commissions' && (
                   <div className="space-y-4">
-                    {/* Filters */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
-                      <div className="relative flex-1">
-                        <input
-                          type="text"
-                          value={commSearch}
-                          onChange={(e) => setCommSearch(e.target.value)}
-                          placeholder="İşlem No, Maskeli Üye ID veya Paket Adı Ara..."
-                          className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 outline-none"
-                        />
-                        <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    {/* Summary Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="p-3.5 rounded-2xl bg-emerald-950/35 border border-emerald-500/35 flex items-center justify-between">
+                        <div>
+                          <div className="text-[11px] font-bold text-emerald-300">Onaylı / Ödenen İşlemler</div>
+                          <div className="text-[10px] text-slate-400">
+                            {commissions.filter(c => c.status === 'approved' || c.status === 'paid').length} İşlem
+                          </div>
+                        </div>
+                        <div className="text-lg font-black font-mono text-emerald-300">
+                          ${commissions.filter(c => c.status === 'approved' || c.status === 'paid').reduce((s, c) => s + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')}
+                        </div>
+                      </div>
+                      <div className="p-3.5 rounded-2xl bg-amber-950/35 border border-amber-500/35 flex items-center justify-between">
+                        <div>
+                          <div className="text-[11px] font-bold text-amber-300">Bekleyen İşlemler</div>
+                          <div className="text-[10px] text-slate-400">
+                            {commissions.filter(c => c.status === 'pending').length} İşlem
+                          </div>
+                        </div>
+                        <div className="text-lg font-black font-mono text-amber-300">
+                          ${commissions.filter(c => c.status === 'pending').reduce((s, c) => s + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')}
+                        </div>
+                      </div>
+                      <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-center justify-between">
+                        <div>
+                          <div className="text-[11px] font-bold text-teal-300">Toplam Kayıtlı İşlem</div>
+                          <div className="text-[10px] text-slate-400">{commissions.length} Kayıt</div>
+                        </div>
+                        <div className="text-lg font-black font-mono text-white">
+                          ${commissions.filter(c => c.status !== 'rejected').reduce((s, c) => s + (c.commissionAmount || 0), 0).toLocaleString('tr-TR')}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Filters & Actions */}
+                    <div className="flex flex-col gap-3 p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="relative flex-1">
+                          <input
+                            type="text"
+                            value={commSearch}
+                            onChange={(e) => setCommSearch(e.target.value)}
+                            placeholder="İşlem No, Sponsor Bayi, Eklenen Bayi veya Paket Adı Ara..."
+                            className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 outline-none"
+                          />
+                          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={commFilterReseller}
+                            onChange={(e) => setCommFilterReseller(e.target.value)}
+                            className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 outline-none"
+                          >
+                            <option value="all">Tüm Sponsor Bayiler</option>
+                            {resellers.map(r => (
+                              <option key={r.uid} value={r.uid}>
+                                {r.resellerName} ({r.referralCode})
+                              </option>
+                            ))}
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={handleOpenManualCommission}
+                            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-md"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Manuel %40 Komisyon Ekle</span>
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {/* Status Filter */}
-                        <div className="flex items-center gap-1 text-xs">
-                          {(['all', 'pending', 'approved', 'paid', 'rejected'] as const).map((st) => (
-                            <button
-                              key={st}
-                              onClick={() => setCommFilterStatus(st)}
-                              className={`px-3 py-1.5 rounded-xl font-medium transition-all ${
-                                commFilterStatus === st
-                                  ? 'bg-emerald-600 text-white font-bold'
-                                  : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                              }`}
-                            >
-                              {st === 'all' && 'Tümü'}
-                              {st === 'pending' && 'Bekleyenler'}
-                              {st === 'approved' && 'Onaylananlar'}
-                              {st === 'paid' && 'Ödenenler'}
-                              {st === 'rejected' && 'Reddedilen'}
-                            </button>
-                          ))}
-                        </div>
+                      <div className="flex flex-wrap items-center gap-1 text-xs">
+                        {(['all', 'pending', 'approved', 'paid', 'rejected'] as const).map((st) => (
+                          <button
+                            key={st}
+                            onClick={() => setCommFilterStatus(st)}
+                            className={`px-3 py-1.5 rounded-xl font-medium transition-all cursor-pointer ${
+                              commFilterStatus === st
+                                ? 'bg-emerald-600 text-white font-bold'
+                                : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {st === 'all' && 'Tümü'}
+                            {st === 'pending' && 'Bekleyenler'}
+                            {st === 'approved' && 'Onaylananlar'}
+                            {st === 'paid' && 'Ödenenler'}
+                            {st === 'rejected' && 'Reddedilen'}
+                          </button>
+                        ))}
                       </div>
                     </div>
 
@@ -2962,12 +3218,12 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                         <table className="w-full text-left text-xs">
                           <thead className="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800 tracking-wider">
                             <tr>
-                              <th className="py-3 px-4">İşlem ID</th>
-                              <th className="py-3 px-4">Bayi (Referans Kodu)</th>
-                              <th className="py-3 px-4">Maskeli Üye</th>
+                              <th className="py-3 px-4">İşlem ID & Türü</th>
+                              <th className="py-3 px-4">Kazanan Sponsor Bayi</th>
+                              <th className="py-3 px-4">Eklenen Bayi</th>
                               <th className="py-3 px-4">Satış Paketi</th>
                               <th className="py-3 px-4 text-right">Satış Tutarı</th>
-                              <th className="py-3 px-4 text-right">Komisyon Tutarı</th>
+                              <th className="py-3 px-4 text-right">Komisyon (%40)</th>
                               <th className="py-3 px-4 text-center">Durum</th>
                               <th className="py-3 px-4 text-right">Tarih</th>
                               <th className="py-3 px-4 text-center">Yönetici İşlemi</th>
@@ -2977,28 +3233,55 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                             {commissions
                               .filter((c) => {
                                 if (commFilterStatus !== 'all' && c.status !== commFilterStatus) return false;
+                                if (commFilterReseller !== 'all' && c.resellerId !== commFilterReseller) return false;
                                 if (commSearch.trim()) {
                                   const q = commSearch.toLowerCase();
                                   return (
                                     (c.transactionId || '').toLowerCase().includes(q) ||
+                                    (c.resellerName || '').toLowerCase().includes(q) ||
+                                    (c.buyerName || '').toLowerCase().includes(q) ||
                                     (c.userId || '').toLowerCase().includes(q) ||
                                     (c.packageName || '').toLowerCase().includes(q) ||
-                                    (c.referralCode || '').toLowerCase().includes(q)
+                                    (c.referralCode || '').toLowerCase().includes(q) ||
+                                    (c.notes || '').toLowerCase().includes(q)
                                   );
                                 }
                                 return true;
                               })
-                              .map((c) => (
+                              .map((c) => {
+                                const sponsorObj = resellers.find(r => r.uid === c.resellerId);
+                                const rateDisplay = c.commissionRate || c.rate || DEALER_REFERRAL_COMMISSION_RATE;
+                                return (
                                 <tr key={c.transactionId} className="hover:bg-slate-900/50 transition-colors">
-                                  <td className="py-3 px-4 font-mono font-bold text-slate-200">
-                                    {c.transactionId}
+                                  <td className="py-3 px-4">
+                                    <div className="font-mono font-bold text-slate-200">{c.transactionId}</div>
+                                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold border bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
+                                      {c.commissionType === 'dealer_order'
+                                        ? 'Alt Bayi Paket Siparişi'
+                                        : c.commissionType === 'manual_adjustment'
+                                        ? 'Yönetici Prim Kaydı'
+                                        : 'Bayi Ekleme Kazancı'}
+                                    </span>
+                                    {c.notes && (
+                                      <div className="text-[10px] text-slate-500 mt-0.5 max-w-[180px] truncate" title={c.notes}>
+                                        {c.notes}
+                                      </div>
+                                    )}
                                   </td>
                                   <td className="py-3 px-4">
-                                    <div className="font-semibold text-slate-100">{c.resellerName || 'Bayi'}</div>
+                                    <div className="font-semibold text-slate-100">{c.resellerName || sponsorObj?.resellerName || 'Bayi'}</div>
                                     <div className="font-mono text-[10px] text-emerald-400">{c.referralCode}</div>
+                                    {sponsorObj?.bankInfo?.iban && (
+                                      <div className="font-mono text-[10px] text-slate-500 truncate max-w-[150px]" title={sponsorObj.bankInfo.iban}>
+                                        IBAN: {sponsorObj.bankInfo.iban}
+                                      </div>
+                                    )}
                                   </td>
                                   <td className="py-3 px-4">
-                                    <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono text-[11px]">
+                                    {c.buyerName && (
+                                      <div className="font-bold text-slate-100 text-xs">{c.buyerName}</div>
+                                    )}
+                                    <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono text-[10px]">
                                       {c.userId}
                                     </span>
                                   </td>
@@ -3006,11 +3289,11 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                     {c.packageName}
                                   </td>
                                   <td className="py-3 px-4 text-right font-mono font-semibold text-slate-300">
-                                    {(c.amount || 0).toLocaleString('tr-TR')} $
+                                    ${(c.amount || 0).toLocaleString('tr-TR')}
                                   </td>
                                   <td className="py-3 px-4 text-right font-mono font-bold text-emerald-400">
-                                    +{(c.commissionAmount || 0).toLocaleString('tr-TR')} $
-                                    <span className="text-[10px] text-slate-500 block">%{c.rate}</span>
+                                    +${(c.commissionAmount || 0).toLocaleString('tr-TR')}
+                                    <span className="text-[10px] text-teal-400 block font-semibold">%{rateDisplay}</span>
                                   </td>
                                   <td className="py-3 px-4 text-center">
                                     {c.status === 'paid' && (
@@ -3038,7 +3321,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                     {new Date(c.createdAt).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                                   </td>
                                   <td className="py-3 px-4 text-center">
-                                    <div className="flex items-center justify-center gap-1.5">
+                                    <div className="flex flex-wrap items-center justify-center gap-1">
                                       {c.status === 'pending' && (
                                         <>
                                           <button
@@ -3058,24 +3341,52 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                         </>
                                       )}
                                       {c.status === 'approved' && (
+                                        <>
+                                          <button
+                                            onClick={() => handleUpdateCommissionStatus(c.transactionId, 'paid')}
+                                            className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[10px] shadow-sm flex items-center gap-1 cursor-pointer"
+                                            title="Havale Yapıldı, Ödendi Olarak Kaydet"
+                                          >
+                                            <Check className="w-3 h-3" />
+                                            <span>Ödendi</span>
+                                          </button>
+                                          <button
+                                            onClick={() => handleUpdateCommissionStatus(c.transactionId, 'rejected')}
+                                            className="px-2 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 hover:text-white border border-rose-500/30 text-[10px] font-medium transition-all cursor-pointer"
+                                            title="Reddet"
+                                          >
+                                            Reddet
+                                          </button>
+                                        </>
+                                      )}
+                                      {c.status === 'rejected' && (
                                         <button
-                                          onClick={() => handleUpdateCommissionStatus(c.transactionId, 'paid')}
-                                          className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[10px] shadow-sm flex items-center gap-1 cursor-pointer"
-                                          title="Havale Yapıldı, Ödendi Olarak Kaydet"
+                                          onClick={() => handleUpdateCommissionStatus(c.transactionId, 'approved')}
+                                          className="px-2 py-1 rounded-lg bg-teal-600/20 hover:bg-teal-600 text-teal-300 hover:text-white border border-teal-500/30 text-[10px] font-bold cursor-pointer"
+                                          title="Tekrar Onayla"
                                         >
-                                          <Check className="w-3 h-3" />
-                                          <span>Ödendi İşaretle</span>
+                                          Yeniden Aç
                                         </button>
                                       )}
-                                      {c.status === 'paid' && (
-                                        <span className="text-[10px] text-slate-500 italic">
-                                          Tamamlandı
-                                        </span>
-                                      )}
+                                      <button
+                                        onClick={() => handleOpenEditCommission(c)}
+                                        className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                                        title="Komisyon Kaydını Düzenle"
+                                      >
+                                        <Edit2 className="w-3 h-3" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeleteCommission(c)}
+                                        className="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 hover:text-white cursor-pointer"
+                                        title="Komisyon Kaydını Sil"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
                                     </div>
                                   </td>
                                 </tr>
-                              ))}
+                              );
+                              })}
                           </tbody>
                         </table>
                       </div>
@@ -3187,7 +3498,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                                       </span>
                                     </td>
                                     <td className="py-3.5 px-4 text-right font-mono font-black text-emerald-400 text-sm">
-                                      {order.priceText || `${order.price.toLocaleString('tr-TR')} $`}
+                                      {order.priceText || `$${order.price.toLocaleString('tr-TR')}`}
                                     </td>
                                     <td className="py-3.5 px-4 text-slate-300 max-w-xs truncate text-[11px]">
                                       {order.paymentReference || <span className="text-slate-500 italic">Belirtilmedi</span>}
@@ -3304,67 +3615,6 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
             {adminTab === 'dealers' && (
               <div className="space-y-6">
                 
-                <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-slate-400">
-                      Salt okunur tutarlılık taraması: hiçbir bayi kaydı değiştirilmez.
-                    </div>
-                    <button
-                      onClick={runDealerAudit}
-                      disabled={isAuditing}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-emerald-300 border border-emerald-500/30 hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-                    >
-                      {isAuditing ? 'Taranıyor...' : 'Tutarlılık Taraması'}
-                    </button>
-                  </div>
-                  {auditError && (
-                    <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl p-2">{auditError}</div>
-                  )}
-                  {auditResult && (
-                    <div className="space-y-3">
-                      <div className="text-[11px] text-slate-500">
-                        Taranan kayıt: {auditResult.scannedCount}
-                        {auditResult.truncated && ' · Bazı koleksiyonlarda limit (500) aşıldı; liste eksik olabilir.'}
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="text-xs font-semibold text-sky-300">Onay Bekleyen Hesaplar ({auditResult.pending.length})</div>
-                        {auditResult.pending.length === 0 ? (
-                          <div className="text-[11px] text-slate-500">Onay bekleyen hesap yok.</div>
-                        ) : (
-                          <ul className="space-y-1.5 max-h-48 overflow-y-auto">
-                            {auditResult.pending.map((item) => (
-                              <li key={item.key} className="text-[11px] text-sky-200 bg-slate-900 rounded-lg p-2 border border-sky-500/20 break-all">
-                                <span className="font-semibold">{item.email || item.uid}</span>
-                                <span className="block text-slate-500">
-                                  kaynak={item.source} · dealerStatus={item.dealerStatus ?? '-'} · role={item.role ?? '-'}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="text-xs font-semibold text-amber-300">Uyuşmazlıklar ({auditResult.findings.length})</div>
-                        {auditResult.findings.length === 0 ? (
-                          <div className="text-xs text-emerald-300">Uyuşmazlık bulunmadı.</div>
-                        ) : (
-                          <ul className="space-y-1.5 max-h-60 overflow-y-auto">
-                            {auditResult.findings.map((item) => (
-                              <li key={item.key} className="text-[11px] text-amber-200 bg-slate-900 rounded-lg p-2 border border-amber-500/20 break-all">
-                                <span className="font-semibold">{item.email || item.uid}</span>
-                                <span className="block">{item.issues.join(' · ')}</span>
-                                <span className="block text-slate-500">
-                                  kaynak={item.source} · role={item.role ?? '-'} · dealerStatus={item.dealerStatus ?? '-'} · isApproved={String(item.isApproved)} · isAllowed={String(item.isAllowed)}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
                 {/* Search & Filter Bar */}
                 <div className="flex flex-col sm:flex-row items-center gap-3 justify-between bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
                   <div className="relative w-full sm:w-80">
@@ -3677,7 +3927,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                         onClick={handleResetDealerPkgs}
                         disabled={dealerPkgSaveLoading}
                         className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                        title="Bronz, Gümüş, Altın Fabrika Ayarlarına Sıfırla"
+                        title="14 Standart USD Paketi Fabrika Ayarlarına Sıfırla"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
                         <span className="hidden sm:inline">Sıfırla</span>
@@ -3713,15 +3963,15 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                             <p className="text-xs text-slate-400 mt-0.5">{dp.targetAudience}</p>
                           </div>
 
-                          <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+                          <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5">
                             <div className="flex items-baseline justify-between">
-                              <span className="text-xl font-black text-emerald-400 font-mono">{dp.priceText || `${dp.price} $`}</span>
+                              <span className="text-xl font-black text-emerald-400 font-mono">{dp.priceText || `$${dp.price.toLocaleString('tr-TR')}`}</span>
                               <span className="text-xs font-bold text-teal-300 font-mono bg-teal-950/60 px-2 py-0.5 rounded-lg border border-teal-500/30">
                                 {dp.scanCredits} Seans
                               </span>
                             </div>
                             <div className="text-[11px] text-amber-300/90 font-medium">
-                              {dp.unitCostText || `${Math.round(dp.price / dp.scanCredits)} $ / Seans`}
+                              {dp.unitCostText || `${(dp.price / (dp.scanCredits || 1)).toFixed(2).replace('.', ',')} $ / Seans`}
                             </div>
                           </div>
 
@@ -4102,7 +4352,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     <div>
                       <div className="text-[11px] font-semibold text-slate-400">Toplam Faturalanan Ciro</div>
                       <div className="text-xl font-mono font-bold text-emerald-400">
-                        {invoices.reduce((acc, i) => acc + (i.grandTotal || 0), 0).toLocaleString('tr-TR')} $
+                        ${invoices.reduce((acc, i) => acc + (i.grandTotal || 0), 0).toLocaleString('tr-TR')}
                       </div>
                     </div>
                   </div>
@@ -4114,7 +4364,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     <div>
                       <div className="text-[11px] font-semibold text-slate-400">Tahakkuk Eden KDV (%20)</div>
                       <div className="text-xl font-mono font-bold text-teal-300">
-                        {invoices.reduce((acc, i) => acc + (i.kdvTotal || 0), 0).toLocaleString('tr-TR')} $
+                        ${invoices.reduce((acc, i) => acc + (i.kdvTotal || 0), 0).toLocaleString('tr-TR')}
                       </div>
                     </div>
                   </div>
@@ -4240,15 +4490,15 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono text-slate-300">
-                                {inv.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                                ${inv.subtotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono text-teal-400">
-                                {inv.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                                ${inv.kdvTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                               </td>
 
                               <td className="py-3.5 px-4 text-right font-mono font-black text-emerald-400 text-sm">
-                                {inv.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                                ${inv.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                               </td>
 
                               <td className="py-3.5 px-4 text-center font-mono text-[11px] text-slate-400">
@@ -4691,7 +4941,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       required
                       value={pkgFormId}
                       onChange={(e) => setPkgFormId(e.target.value)}
-                      placeholder="e.g. silver-dealer veya gold-dealer"
+                      placeholder="e.g. pkg-603 veya pkg-1005"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 font-mono text-xs focus:border-teal-500"
                     />
                   </div>
@@ -4703,7 +4953,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       required
                       value={pkgFormName}
                       onChange={(e) => setPkgFormName(e.target.value)}
-                      placeholder="e.g. Silver Bayi (30 Seans Kredisi)"
+                      placeholder="e.g. Altın Pro Danışman Paketi (603 Seans Kredisi)"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-teal-500"
                     />
                   </div>
@@ -4724,16 +4974,16 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                         const cr = parseInt(e.target.value, 10) || 1;
                         setPkgFormCredits(cr);
                         const priceVal = parseFloat(pkgFormPrice) || 0;
-                        const unitVal = Math.round(priceVal / cr);
+                        const unitVal = (priceVal / cr).toFixed(2).replace('.', ',');
                         setPkgFormUnitCostText(`${unitVal} $ / Seans`);
                       }}
-                      placeholder="30"
+                      placeholder="101"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-emerald-500/50 text-emerald-300 font-mono font-bold text-xs focus:border-emerald-400"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-slate-300 font-semibold">Paket Fiyatı ($):</label>
+                    <label className="text-slate-300 font-semibold">Paket Fiyatı ($ USD):</label>
                     <input
                       type="number"
                       required
@@ -4742,11 +4992,11 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       onChange={(e) => {
                         setPkgFormPrice(e.target.value);
                         const val = parseFloat(e.target.value) || 0;
-                        setPkgFormPriceText(val === 0 ? '0 $ (Ücretsiz)' : `${val.toLocaleString('tr-TR')} $`);
-                        const unitVal = Math.round(val / (pkgFormCredits || 1));
+                        setPkgFormPriceText(val === 0 ? '$0 (Ücretsiz)' : `$${val.toLocaleString('tr-TR')}`);
+                        const unitVal = (val / (pkgFormCredits || 1)).toFixed(2).replace('.', ',');
                         setPkgFormUnitCostText(`${unitVal} $ / Seans`);
                       }}
-                      placeholder="4950"
+                      placeholder="101"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-teal-500"
                     />
                   </div>
@@ -4757,7 +5007,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={pkgFormPriceText}
                       onChange={(e) => setPkgFormPriceText(e.target.value)}
-                      placeholder="4.950 $"
+                      placeholder="$101"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-teal-500"
                     />
                   </div>
@@ -4781,7 +5031,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={pkgFormUnitCostText}
                       onChange={(e) => setPkgFormUnitCostText(e.target.value)}
-                      placeholder="e.g. 165 $ / Seans"
+                      placeholder="e.g. 1,00 $ / Seans"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-teal-500"
                     />
                   </div>
@@ -4794,7 +5044,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={pkgFormDurationText}
                       onChange={(e) => setPkgFormDurationText(e.target.value)}
-                      placeholder="e.g. 30 Seans Kredisi (165 $/Seans)"
+                      placeholder="e.g. 101 Seans Kredisi (1,00 $/Seans)"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-teal-500"
                     />
                   </div>
@@ -4954,7 +5204,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-semibold">Komisyon Oranı (%):</label>
+                    <label className="text-slate-300 text-xs font-semibold">Bayi Ekleme Komisyon Oranı (%):</label>
                     <input
                       type="number"
                       min="1"
@@ -4962,7 +5212,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       required
                       value={resFormRate}
                       onChange={(e) => setResFormRate(e.target.value)}
-                      placeholder="20"
+                      placeholder="40"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:border-emerald-500 outline-none"
                     />
                   </div>
@@ -5183,15 +5433,15 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
-                    <span>Komisyon Oranı (%):</span>
-                    <span className="text-teal-400 font-bold text-xs">Standart: %20</span>
+                    <span>Bayi Ekleme Komisyon Oranı (%):</span>
+                    <span className="text-teal-400 font-bold text-xs">Standart: %40</span>
                   </label>
                   <input
                     type="number"
                     min="1"
                     max="100"
                     value={dealerApproveRate}
-                    onChange={(e) => setDealerApproveRate(Number(e.target.value) || 20)}
+                    onChange={(e) => setDealerApproveRate(Number(e.target.value) || DEALER_REFERRAL_COMMISSION_RATE)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 font-bold text-xs outline-none focus:border-emerald-500"
                   />
                 </div>
@@ -5461,16 +5711,49 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-medium text-slate-300">Komisyon Oranı (%)</label>
+                      <label className="text-xs font-medium text-slate-300">Bayi Ekleme Komisyon Oranı (%)</label>
                       <input
                         type="number"
                         min="1"
                         max="100"
                         value={manCommissionRate}
-                        onChange={(e) => setManCommissionRate(Number(e.target.value) || 20)}
+                        onChange={(e) => setManCommissionRate(Number(e.target.value) || DEALER_REFERRAL_COMMISSION_RATE)}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 font-bold text-xs outline-none focus:border-teal-500"
                       />
-                      <span className="text-[10px] text-slate-500">Satış ortaklığı payı (Standart: %20)</span>
+                      <span className="text-[10px] text-slate-500">Alt bayi ekleme payı (Standart: %40)</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-slate-300">Üst / Sponsor Bayi (Opsiyonel - %40 Kazanç)</label>
+                      <select
+                        value={manSponsorResellerId}
+                        onChange={(e) => setManSponsorResellerId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs outline-none focus:border-teal-500"
+                      >
+                        <option value="">Doğrudan Merkez (Sponsor Yok)</option>
+                        {resellers.map(r => (
+                          <option key={r.uid} value={r.uid}>
+                            {r.resellerName} ({r.referralCode}) — %{r.commissionRate || DEALER_REFERRAL_COMMISSION_RATE}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-slate-300">Bayi Paketi (Tutar & %40 Hesabı)</label>
+                      <select
+                        value={manDealerPackageId}
+                        onChange={(e) => setManDealerPackageId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs outline-none focus:border-teal-500"
+                      >
+                        {dealerPackages.map(p => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.scanCredits} Seans • ${p.price})
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
@@ -5582,7 +5865,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       required
                       value={dpFormName}
                       onChange={(e) => setDpFormName(e.target.value)}
-                      placeholder="Örn: Bronz Bayilik Paketi"
+                      placeholder="Örn: Bronz Başlangıç & Seans Paketi"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 font-bold outline-none focus:border-teal-500"
                     />
                   </div>
@@ -5600,7 +5883,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                   </div>
 
                   <div className="space-y-1">
-                    <label className="font-semibold text-slate-300">Paket Fiyatı ($) *</label>
+                    <label className="font-semibold text-slate-300">Paket Fiyatı ($ USD) *</label>
                     <input
                       type="number"
                       min="0"
@@ -5609,7 +5892,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       onChange={(e) => {
                         const val = Number(e.target.value) || 0;
                         setDpFormPrice(val);
-                        setDpFormPriceText(`${val.toLocaleString('tr-TR')} $`);
+                        setDpFormPriceText(`$${val.toLocaleString('tr-TR')}`);
                       }}
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 font-mono font-bold outline-none focus:border-teal-500"
                     />
@@ -5621,7 +5904,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={dpFormPriceText}
                       onChange={(e) => setDpFormPriceText(e.target.value)}
-                      placeholder="Örn: 4.950 $"
+                      placeholder="Örn: $101"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold outline-none focus:border-teal-500"
                     />
                   </div>
@@ -5634,7 +5917,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={dpFormBadge}
                       onChange={(e) => setDpFormBadge(e.target.value)}
-                      placeholder="Örn: BAŞLANGIÇ & TEST"
+                      placeholder="Örn: MİNİ DENEME"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200 outline-none focus:border-teal-500"
                     />
                   </div>
@@ -5645,7 +5928,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                       type="text"
                       value={dpFormUnitCostText}
                       onChange={(e) => setDpFormUnitCostText(e.target.value)}
-                      placeholder="Örn: 165 $ / Seans Maliyeti"
+                      placeholder="Örn: 1,00 $ / Seans"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 outline-none focus:border-teal-500"
                     />
                   </div>
@@ -5670,7 +5953,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     rows={4}
                     value={dpFormFeaturesText}
                     onChange={(e) => setDpFormFeaturesText(e.target.value)}
-                    placeholder="30 Adet Tarama & Seans Kredisi&#10;Tam Yetkili Bayi Paneli Erişimi&#10;Standart Destek"
+                    placeholder="101 Seans Kredisi&#10;Tam Yetkili Bayi Paneli Erişimi&#10;Standart Destek"
                     className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200 font-sans outline-none focus:border-teal-500"
                   />
                 </div>
@@ -5778,7 +6061,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                 <div className="flex items-center justify-between text-slate-400">
                   <span>Mevcut Kredi Bakiyesi:</span>
                   <span className="font-mono font-bold text-emerald-400 text-sm">
-                    {creditTargetMember.creditsBalance ?? (checkMemberAccess(creditTargetMember).isAllowed ? 100 : 0)} Seans
+                    {creditTargetMember.creditsBalance ?? 0} Seans
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-400">
@@ -5998,14 +6281,14 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-slate-300 font-semibold">Toplam Tutar (KDV Dahil, $) *</label>
+                      <label className="text-slate-300 font-semibold">Toplam Tutar (KDV Dahil, $ USD) *</label>
                       <input
                         type="number"
                         min="1"
                         required
                         value={customInvGrossAmount}
                         onChange={(e) => setCustomInvGrossAmount(Number(e.target.value) || 0)}
-                        placeholder="4950"
+                        placeholder="101"
                         className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-emerald-400 font-mono font-bold focus:border-teal-500 outline-none"
                       />
                     </div>
@@ -6016,19 +6299,19 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                     <div className="flex items-center justify-between text-slate-400">
                       <span>KDV Hariç Tutar:</span>
                       <span className="font-mono text-slate-200">
-                        {calculateVAT(customInvGrossAmount, 20).netAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                        ${calculateVAT(customInvGrossAmount, 20).netAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-slate-400">
                       <span>Hesaplanan KDV (%20):</span>
                       <span className="font-mono text-teal-400">
-                        {calculateVAT(customInvGrossAmount, 20).vatAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                        ${calculateVAT(customInvGrossAmount, 20).vatAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-emerald-400 font-bold border-t border-slate-800 pt-1">
                       <span>Ödenecek Toplam Tutar:</span>
                       <span className="font-mono text-sm">
-                        {Number(customInvGrossAmount).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $
+                        ${Number(customInvGrossAmount).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                       </span>
                     </div>
                   </div>
@@ -6093,7 +6376,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Toplam Tutar:</span>
-                  <span className="font-mono font-bold text-emerald-400">{invoiceToDelete.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} $</span>
+                  <span className="font-mono font-bold text-emerald-400">${invoiceToDelete.grandTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Tarih:</span>
@@ -6171,7 +6454,7 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                 <div className="p-2 rounded-xl bg-slate-900">
                   <span className="text-[10px] text-slate-400 block">Mevcut Bakiye</span>
                   <span className="text-lg font-black font-mono text-slate-100">
-                    {creditModalReseller.creditsBalance ?? 100}
+                    {creditModalReseller.creditsBalance ?? 0}
                   </span>
                   <span className="text-[9px] text-slate-500 block">Seans</span>
                 </div>
@@ -6195,9 +6478,9 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                   <span className="text-[10px] text-emerald-300 block font-bold">Yeni Bakiye</span>
                   <span className="text-lg font-black font-mono text-emerald-400">
                     {creditModalActionType === 'add' 
-                      ? (creditModalReseller.creditsBalance ?? 100) + Number(creditModalAmount || 0)
+                      ? (creditModalReseller.creditsBalance ?? 0) + Number(creditModalAmount || 0)
                       : creditModalActionType === 'deduct'
-                      ? Math.max(0, (creditModalReseller.creditsBalance ?? 100) - Number(creditModalAmount || 0))
+                      ? Math.max(0, (creditModalReseller.creditsBalance ?? 0) - Number(creditModalAmount || 0))
                       : Number(creditModalAmount || 0)}
                   </span>
                   <span className="text-[9px] text-emerald-300/80 block">Seans</span>
@@ -6342,6 +6625,254 @@ const [scanActionMsg, setScanActionMsg] = useState<string | null>(null);
                 </button>
               </div>
 
+            </div>
+          </div>
+        )}
+
+        {/* MODAL: COMMISSION RECORD EDIT */}
+        {editingCommission && (
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md animate-fade-in">
+            <div className="relative w-full max-w-md bg-slate-900 border-2 border-emerald-500/60 rounded-3xl p-6 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-100">Komisyon Kaydını Düzenle</h3>
+                  <p className="text-xs text-slate-400 font-mono">{editingCommission.transactionId}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingCommission(null)}
+                  className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveEditedCommission} className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-slate-300 font-semibold">Paket Satış Tutarı ($):</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={editCommAmount}
+                      onChange={(e) => {
+                        const amt = Number(e.target.value) || 0;
+                        const rt = Number(editCommRate) || 0;
+                        setEditCommAmount(e.target.value);
+                        setEditCommCommissionAmount(String(Math.round((amt * rt) / 100 * 100) / 100));
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 font-mono outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-slate-300 font-semibold">Oran (%):</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={editCommRate}
+                      onChange={(e) => {
+                        const rt = Number(e.target.value) || 0;
+                        const amt = Number(editCommAmount) || 0;
+                        setEditCommRate(e.target.value);
+                        setEditCommCommissionAmount(String(Math.round((amt * rt) / 100 * 100) / 100));
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-mono font-bold outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-slate-300 font-semibold">Komisyon Tutarı ($):</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={editCommCommissionAmount}
+                      onChange={(e) => setEditCommCommissionAmount(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-emerald-500/40 text-emerald-300 font-mono font-bold outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-slate-300 font-semibold">Durum:</label>
+                    <select
+                      value={editCommStatus}
+                      onChange={(e) => setEditCommStatus(e.target.value as 'pending' | 'approved' | 'paid' | 'rejected')}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 outline-none"
+                    >
+                      <option value="pending">Bekliyor</option>
+                      <option value="approved">Onaylandı (Bekleyen Bakiye)</option>
+                      <option value="paid">Ödendi</option>
+                      <option value="rejected">Reddedildi</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-slate-300 font-semibold">Yönetici Açıklaması:</label>
+                  <input
+                    type="text"
+                    value={editCommNotes}
+                    onChange={(e) => setEditCommNotes(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200 outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setEditingCommission(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer"
+                  >
+                    Vazgeç
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingCommission}
+                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                  >
+                    {isSavingCommission ? 'Kaydediliyor...' : 'Kaydet'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL: MANUAL %40 COMMISSION CREATION */}
+        {showManualCommissionModal && (
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md animate-fade-in">
+            <div className="relative w-full max-w-md bg-slate-900 border-2 border-emerald-500/60 rounded-3xl p-6 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-100">Manuel %40 Komisyon / Prim Ekle</h3>
+                  <p className="text-xs text-slate-400">Sponsor bayiye doğrudan bayi ekleme komisyonu tanımlayın</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowManualCommissionModal(false)}
+                  className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitManualCommission} className="space-y-3 text-xs">
+                <div className="space-y-1">
+                  <label className="text-slate-300 font-semibold">Komisyonu Alacak Sponsor Bayi *</label>
+                  <select
+                    required
+                    value={manCommResellerId}
+                    onChange={(e) => setManCommResellerId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 outline-none"
+                  >
+                    <option value="">Bayi Seçiniz...</option>
+                    {resellers.map(r => (
+                      <option key={r.uid} value={r.uid}>
+                        {r.resellerName} ({r.referralCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-slate-300 font-semibold">Eklenen Bayi / Referans Adı *</label>
+                  <input
+                    type="text"
+                    required
+                    value={manCommBuyerName}
+                    onChange={(e) => setManCommBuyerName(e.target.value)}
+                    placeholder="Örn: Ankara Merkez Bayi"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-slate-300 font-semibold">Paket / İşlem Adı</label>
+                  <input
+                    type="text"
+                    value={manCommPackageName}
+                    onChange={(e) => setManCommPackageName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-slate-300 font-semibold">Tutar ($)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      required
+                      value={manCommAmount}
+                      onChange={(e) => setManCommAmount(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 font-mono outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-slate-300 font-semibold">Oran (%)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      required
+                      value={manCommRate}
+                      onChange={(e) => setManCommRate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-mono font-bold outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-slate-300 font-semibold">Durum</label>
+                    <select
+                      value={manCommStatus}
+                      onChange={(e) => setManCommStatus(e.target.value as 'pending' | 'approved' | 'paid')}
+                      className="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 outline-none"
+                    >
+                      <option value="pending">Bekliyor</option>
+                      <option value="approved">Onaylandı</option>
+                      <option value="paid">Ödendi</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 flex items-center justify-between">
+                  <span className="text-slate-300">Hesaplanan Komisyon:</span>
+                  <span className="font-mono font-extrabold text-emerald-300">
+                    +${(Math.round(((Number(manCommAmount) || 0) * (Number(manCommRate) || 0)) / 100 * 100) / 100).toLocaleString('tr-TR')}
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-slate-300 font-semibold">Not (Opsiyonel)</label>
+                  <input
+                    type="text"
+                    value={manCommNotes}
+                    onChange={(e) => setManCommNotes(e.target.value)}
+                    placeholder="Örn: Alt bayi kaydı onaylandı"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200 outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setShowManualCommissionModal(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer"
+                  >
+                    İptal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingCommission}
+                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                  >
+                    {isSavingCommission ? 'Ekleniyor...' : 'Komisyonu Ekle'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

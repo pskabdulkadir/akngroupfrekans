@@ -1,7 +1,5 @@
 import { PersonalBioResonanceProfile } from '../types';
 
-const resonanceKey = (uid: string) => `aurabio_personal_resonance:${encodeURIComponent(uid)}`;
-
 export function calculatePersonalBioResonance(fullName: string, birthDate: string): PersonalBioResonanceProfile {
   let hash = 0;
   for (let i = 0; i < fullName.length; i++) {
@@ -46,20 +44,16 @@ export function calculatePersonalBioResonance(fullName: string, birthDate: strin
     description: `Adınızın akustik armonisi ve doğum döngünüzün kozmik titreşimi ${selectedBase} Hz temel frekansı ile en yüksek rezonansı vermektedir.`
   };
 
+  try {
+    localStorage.setItem('aurabio_personal_resonance', JSON.stringify(profile));
+  } catch {}
+
   return profile;
 }
 
-export function savePersonalResonance(uid: string, profile: PersonalBioResonanceProfile): void {
-  if (!uid) return;
+export function getSavedPersonalResonance(): PersonalBioResonanceProfile | null {
   try {
-    localStorage.setItem(resonanceKey(uid), JSON.stringify(profile));
-  } catch {}
-}
-
-export function getSavedPersonalResonance(uid?: string): PersonalBioResonanceProfile | null {
-  if (!uid) return null;
-  try {
-    const saved = localStorage.getItem(resonanceKey(uid));
+    const saved = localStorage.getItem('aurabio_personal_resonance');
     if (saved) {
       return JSON.parse(saved);
     }

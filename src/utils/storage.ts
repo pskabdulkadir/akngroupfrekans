@@ -5,6 +5,7 @@ import { doc, setDoc, deleteDoc, collection, getDocs, limit, query, where, or, o
 const LEGACY_SCAN_HISTORY_KEY = 'aurabio_scan_history_v1';
 const USER_SCANS_PREFIX = 'aurabio_user_scans_';
 const DELETED_SCANS_PREFIX = 'aurabio_deleted_scans_';
+const LAST_PRE_SCAN_KEY = 'aurabio_last_pre_scan';
 const MAX_SCANS_LIMIT = 40;
 const CLOUD_SYNC_LIMIT = 100;
 
@@ -223,6 +224,28 @@ export function getUserScanHistory(userUid?: string): ScanResult[] {
 }
 
 /**
+ * Reads the active member session (if any) from localStorage without introducing a circular import.
+ */
+function getActiveSessionMember(): { uid?: string; email?: string } | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem('aurabio_active_session_v1');
+    if (!raw) return null;
+    return JSON.parse(raw) as { uid?: string; email?: string };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Get scan history for the given user (or currently active member session).
+ */
+export function getScanHistory(userUid?: string): ScanResult[] {
+  const uid = userUid || getActiveSessionMember()?.uid;
+  return getUserScanHistory(uid);
+}
+
+/**
  * Fetch and synchronize scans for a SPECIFIC user from Firestore cloud database.
  * The owner filter runs in the query itself so the result limit applies only to this member's records.
  */
@@ -253,6 +276,16 @@ export async function syncUserScansFromFirestore(userUid: string, userEmail?: st
   safeSetItemWithPruning(userScansKey(userUid), merged);
   window.dispatchEvent(new CustomEvent('aurabio_scans_updated'));
   return merged;
+}
+
+/**
+ * Synchronize scans from Firestore for the given or currently active member.
+ */
+export async function syncScansFromFirestore(userUid?: string, userEmail?: string): Promise<ScanResult[]> {
+  const session = getActiveSessionMember();
+  const uid = userUid || session?.uid;
+  if (!isMemberUid(uid)) return [];
+  return syncUserScansFromFirestore(uid, userEmail || session?.email);
 }
 
 /**
@@ -297,11 +330,12 @@ export function clearScanHistory(userUid?: string): void {
 }
 
 /**
- * Removes this device's cached scans for a member.
+ * Removes this device's cached scans for a member and the pending pre-scan.
  * Cloud copies are restored by syncUserScansFromFirestore on the next sign-in.
  */
 export function clearLocalScanCache(userUid?: string): void {
   if (isMemberUid(userUid)) localStorage.removeItem(userScansKey(userUid));
+  localStorage.removeItem(LAST_PRE_SCAN_KEY);
   window.dispatchEvent(new CustomEvent('aurabio_scans_updated'));
 }
 
@@ -316,6 +350,28 @@ export function getStorageUsageInfo(userUid?: string): { count: number; maxLimit
     };
   } catch {
     return { count: 0, maxLimit: MAX_SCANS_LIMIT, estimatedKb: 0 };
+  }
+}
+
+export function saveLastPreScan(scan: ScanResult | null): void {
+  try {
+    if (scan) {
+      const sanitized = sanitizeScanForLocalStorage(scan, false);
+      localStorage.setItem(LAST_PRE_SCAN_KEY, JSON.stringify(sanitized));
+    } else {
+      localStorage.removeItem(LAST_PRE_SCAN_KEY);
+    }
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function getLastPreScan(): ScanResult | null {
+  try {
+    const raw = localStorage.getItem(LAST_PRE_SCAN_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
   }
 }
 

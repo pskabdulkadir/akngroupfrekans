@@ -13,8 +13,7 @@ import {
   Info
 } from 'lucide-react';
 import { PersonalBioResonanceProfile } from '../types';
-import { calculatePersonalBioResonance, getSavedPersonalResonance, savePersonalResonance } from '../utils/resonanceMatcher';
-import { getActiveMemberSession } from '../utils/authManager';
+import { calculatePersonalBioResonance, getSavedPersonalResonance } from '../utils/resonanceMatcher';
 import { soundEngine } from '../utils/soundEngine';
 
 interface BioResonanceCardProps {
@@ -29,7 +28,7 @@ export const BioResonanceCard: React.FC<BioResonanceCardProps> = ({ initialFullN
   const [resonanceVolume, setResonanceVolume] = useState<number>(0.7);
 
   useEffect(() => {
-    const saved = getSavedPersonalResonance(getActiveMemberSession()?.uid);
+    const saved = getSavedPersonalResonance();
     if (saved) {
       setProfile(saved);
       setFullName(saved.fullName);
@@ -44,8 +43,6 @@ export const BioResonanceCard: React.FC<BioResonanceCardProps> = ({ initialFullN
     if (e) e.preventDefault();
     if (!fullName.trim()) return;
     const computed = calculatePersonalBioResonance(fullName, birthDate);
-    const uid = getActiveMemberSession()?.uid;
-    if (uid) savePersonalResonance(uid, computed);
     setProfile(computed);
 
     if (isPlaying) {

@@ -34,8 +34,7 @@ import {
   Search, 
   ArrowLeft,
   Trash2,
-  Rotate3d,
-  ChevronDown
+  Rotate3d
 } from 'lucide-react';
 import { ScanResult, ChakraEnergy, LetaifEnergy } from '../types';
 import { ESMA_LIST } from '../data/esmaData';
@@ -51,6 +50,7 @@ import { FrequencyMenuPickerModal } from './FrequencyMenuPickerModal';
 import { BioAura3DSimulator } from './BioAura3DSimulator';
 import { getDetailedColorAnalysis, DETAILED_COLOR_ANALYSIS_LIST } from '../data/colorAnalysisData';
 import { CHAKRA_GUIDE, LETAIF_POINTS, AURA_LAYERS_GUIDE } from '../data/letaifData';
+import { buildDetailedBenefitText } from '../utils/frequencyBenefits';
 
 interface ReportModalProps {
   scanResult: ScanResult;
@@ -89,48 +89,49 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   onOpenComparison,
   comparisonPairAvailable = false,
 }) => {
-  const [activeTab, setActiveTab] = useState<ReportTab>('ilimKapi');
+  const [activeTab, setActiveTab] = useState<ReportTab>(scanResult.isAfterTreatment ? 'overview' : 'ilimKapi');
   const [isExportingPDF, setIsExportingPDF] = useState<boolean>(false);
   const [pdfSuccess, setPdfSuccess] = useState<boolean>(false);
   const [isMenuPickerOpen, setIsMenuPickerOpen] = useState<boolean>(false);
-  const [isReportMenuOpen, setIsReportMenuOpen] = useState<boolean>(false);
   const [esmaSearchQuery, setEsmaSearchQuery] = useState<string>('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   const activeMember = getActiveMemberSession();
   const patientName = activeMember?.fullName || 'Misafir Danışan';
-  const reportTabs: { id: ReportTab; label: string }[] = [
-    { id: 'ilimKapi', label: '1. İlim Kapı' },
-    { id: 'overview', label: '2. Genel Bakış' },
-    { id: 'colorAnalysis', label: '3. Detaylı Renk Analizi' },
-    { id: 'emotions', label: '4. Duygu Analizi' },
-    { id: 'auraLayers', label: '5. 4 Aurik Katman' },
-    { id: 'chakras', label: '6. 7 Çakra Rehberi' },
-    { id: 'letaif', label: '7. Letaif Nurları' },
-    { id: 'recommendations', label: '8. 99 Esma & Frekans Yükle' },
-    { id: 'allInnovations', label: '9. Yaşam Koçu Matrisi' },
-    { id: 'simulation3d', label: '10. 3D Canlı Aura & Letaif (Öncesi/Sonrası)' },
-  ];
-  const activeReportTabLabel = reportTabs.find((tab) => tab.id === activeTab)?.label;
 
   const isHuman = scanResult.targetType === 'human' || !scanResult.targetType;
   const emo = scanResult.emotionalState;
 
-  // Synthesize or use provided pre-scan baseline for 3D comparison simulation
+  // Synthesize or use provided pre-scan baseline for 3D comparison simulation & pre/post reports
   const effectivePreScan = useMemo<ScanResult>(() => {
     if (preScanResult) return preScanResult;
+    const snap = scanResult.preScanSnapshot;
+    const preParanormal = snap?.paranormalRiskPercent ?? (scanResult.isAfterTreatment ? 44 : scanResult.paranormalAnalysis?.paranormalRiskPercent ?? 38);
+    const preEntity = snap?.entityEnergyPercent ?? (scanResult.isAfterTreatment ? 36 : scanResult.paranormalAnalysis?.entityEnergyPercent ?? 30);
+    const preStar = snap?.starElevationPercent ?? (scanResult.isAfterTreatment ? 46 : scanResult.paranormalAnalysis?.starElevationPercent ?? 52);
+
     return {
       ...scanResult,
       id: `${scanResult.id}_pre_sim`,
       timestamp: (scanResult.timestamp || Date.now()) - 300000,
-      bioEnergyLevel: Math.max(25, scanResult.bioEnergyLevel - 32),
+      bioEnergyLevel: snap?.bioEnergyLevel ?? Math.max(25, scanResult.bioEnergyLevel - 32),
       pranaFlowRate: Math.max(30, scanResult.pranaFlowRate - 30),
-      frequencyHz: scanResult.frequencyHz > 400 ? 320 : 256,
+      frequencyHz: snap?.frequencyHz ?? (scanResult.frequencyHz > 400 ? 320 : 256),
       dominantAuraColor: 'Kırmızı',
       auraHex: '#ef4444',
       coherenceScore: 50,
       isAfterTreatment: false,
+      paranormalAnalysis: {
+        paranormalRiskPercent: preParanormal,
+        entityEnergyPercent: preEntity,
+        auraIntegrityPercent: Math.max(42, 100 - preParanormal),
+        starElevationPercent: preStar,
+        statusLabel: 'Tarama Öncesi Doğal Tespit',
+        cleansingApplied: false,
+        cleansingMessages: [],
+        summary: `Frekans yüklemesi öncesi biyo-alanda %${preParanormal} paranormal parazit ve %${preEntity} varlık enerjisi dalgalanması tespit edildi.`,
+      },
       emotionalState: {
         ...scanResult.emotionalState,
         primary: 'Zihinsel Yorgunluk & Düşük Enerji',
@@ -147,6 +148,36 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       })),
     };
   }, [preScanResult, scanResult]);
+
+  const loadedFreqsList = useMemo(() => {
+    if (scanResult.loadedFrequencies && scanResult.loadedFrequencies.length > 0) {
+      return scanResult.loadedFrequencies;
+    }
+    if (scanResult.isAfterTreatment || scanResult.treatmentName) {
+      return [
+        {
+          name: scanResult.treatmentName || `${scanResult.frequencyHz} Hz Frekans Yüklemesi`,
+          frequencyHz: scanResult.frequencyHz || 528,
+          type: 'frequency',
+          category: 'Biyo-Rezonans Frekansı',
+          detailedBenefits: buildDetailedBenefitText({
+            name: scanResult.treatmentName,
+            frequencyHz: scanResult.frequencyHz,
+            description: scanResult.emotionalState?.description,
+          }),
+        },
+      ];
+    }
+    return [];
+  }, [scanResult]);
+
+  const isPostCleanse = Boolean(scanResult.isAfterTreatment || scanResult.paranormalAnalysis?.cleansingApplied);
+  const currentParanormalPercent = isPostCleanse ? 0 : (scanResult.paranormalAnalysis?.paranormalRiskPercent ?? 34);
+  const currentEntityPercent = isPostCleanse ? 0 : (scanResult.paranormalAnalysis?.entityEnergyPercent ?? 26);
+  const currentStarPercent = scanResult.paranormalAnalysis?.starElevationPercent ?? (isPostCleanse ? 98 : 54);
+  const preParanormalPercent = effectivePreScan.paranormalAnalysis?.paranormalRiskPercent ?? 42;
+  const preEntityPercent = effectivePreScan.paranormalAnalysis?.entityEnergyPercent ?? 34;
+  const preStarPercent = effectivePreScan.paranormalAnalysis?.starElevationPercent ?? 48;
 
   // Matched recommendations
   const matchedEsmas = ESMA_LIST.filter((e) => (scanResult.recommendedEsmas || []).includes(e.id));
@@ -264,36 +295,36 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md overflow-y-auto animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-slate-950/85 backdrop-blur-md overflow-y-auto animate-fade-in">
       <div 
         id="printable-scan-report-container"
-        className="relative w-full max-w-5xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl shadow-emerald-950/40 overflow-hidden flex flex-col max-h-[92vh]"
+        className="relative w-full max-w-5xl bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl shadow-2xl shadow-emerald-950/40 overflow-hidden flex flex-col max-h-[92dvh] overflow-x-hidden"
       >
         
         {/* Header */}
-        <div className="px-4 sm:px-6 py-4 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="px-3 sm:px-6 py-3 sm:py-4 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               onClick={() => {
                 onClose();
                 if (onGoBack) onGoBack();
               }}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-semibold transition cursor-pointer shadow-sm active:scale-95 shrink-0"
+              className="flex items-center gap-1 p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-semibold transition cursor-pointer shadow-sm active:scale-95 shrink-0"
               title="Geri Dön"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">Geri</span>
+              <span className="hidden sm:inline">Geri</span>
             </button>
 
             <div 
-              className="w-10 h-10 rounded-xl border flex items-center justify-center shadow-inner shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shadow-inner shrink-0"
               style={{ backgroundColor: `${scanResult.auraHex}22`, borderColor: scanResult.auraHex }}
             >
-              <Sparkles className="w-5 h-5" style={{ color: scanResult.auraHex }} />
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" style={{ color: scanResult.auraHex }} />
             </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-slate-100 line-clamp-1">Biyo-Aura & Frekans Analiz Raporu</h2>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-lg font-bold text-slate-100 line-clamp-1">Biyo-Aura & Frekans Analiz Raporu</h2>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold flex items-center gap-1">
                   {renderTargetIcon()}
                   <span>{scanResult.targetName || 'İnsan Biyo-Alanı'}</span>
@@ -302,13 +333,13 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                   {scanResult.frequencyHz} Hz
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-[11px] sm:text-xs text-slate-400 truncate">
                 Danışan: <strong className="text-slate-200">{patientName}</strong> • {new Date(scanResult.timestamp || Date.now()).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               onClick={() => setShowDeleteConfirm(true)}
               title="Bu raporu hesabımdan kalıcı olarak sil"
@@ -328,37 +359,113 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           </div>
         </div>
 
-        <div className="px-4 sm:px-6 py-2.5 bg-slate-950/40 border-b border-slate-800">
-          <div className="relative w-full sm:w-fit">
-            <button
-              type="button"
-              aria-expanded={isReportMenuOpen}
-              onClick={() => setIsReportMenuOpen((open) => !open)}
-              className="w-full sm:min-w-72 px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 text-xs font-bold flex items-center justify-between gap-3 hover:border-emerald-500/50 transition-colors"
-            >
-              <span>{activeReportTabLabel}</span>
-              <ChevronDown className={`w-4 h-4 text-emerald-400 transition-transform ${isReportMenuOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {isReportMenuOpen && (
-              <div className="absolute z-20 top-full left-0 mt-2 w-full sm:min-w-80 max-h-72 overflow-y-auto rounded-xl bg-slate-950 border border-slate-700 shadow-2xl p-1.5">
-                {reportTabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      setIsReportMenuOpen(false);
-                    }}
-                    className={`w-full px-3 py-2.5 rounded-lg text-left text-xs font-semibold transition-colors ${
-                      activeTab === tab.id ? 'bg-emerald-500/15 text-emerald-300' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+        {/* Main Navigation Tabs */}
+        <div className="px-3 sm:px-6 py-2 bg-slate-950/40 border-b border-slate-800 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none shrink-0">
+          <button
+            onClick={() => setActiveTab('ilimKapi')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'ilimKapi'
+                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm shadow-amber-500/20'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+            <span>1. İlim Kapı</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('overview')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'overview'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            2. Genel Bakış
+          </button>
+          <button
+            onClick={() => setActiveTab('colorAnalysis')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'colorAnalysis'
+                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm shadow-cyan-500/20'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Palette className="w-3.5 h-3.5 text-cyan-400" />
+            <span>3. Detaylı Renk Analizi</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('emotions')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'emotions'
+                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Brain className="w-3.5 h-3.5 text-rose-400" />
+            <span>4. Duygu Analizi</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('auraLayers')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'auraLayers'
+                ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            5. 4 Aurik Katman
+          </button>
+          <button
+            onClick={() => setActiveTab('chakras')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'chakras'
+                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            6. 7 Çakra Rehberi
+          </button>
+          <button
+            onClick={() => setActiveTab('letaif')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'letaif'
+                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            7. Letaif Nurları
+          </button>
+          <button
+            onClick={() => setActiveTab('recommendations')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'recommendations'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            8. 99 Esma & Frekans Yükle
+          </button>
+          <button
+            onClick={() => setActiveTab('allInnovations')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'allInnovations'
+                ? 'bg-purple-500/20 text-purple-200 border border-purple-500/40 shadow-sm shadow-purple-500/20'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+            <span>9. Yaşam Koçu Matrisi</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('simulation3d')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'simulation3d'
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border border-indigo-400 shadow-md shadow-indigo-600/30'
+                : 'text-indigo-300 hover:text-white bg-indigo-950/40 border border-indigo-800/50'
+            }`}
+          >
+            <Rotate3d className="w-3.5 h-3.5 text-cyan-300 animate-pulse" />
+            <span>10. 3D Canlı Aura & Letaif (Öncesi/Sonrası)</span>
+          </button>
         </div>
 
         {/* Modal Body */}
@@ -366,7 +473,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
           {/* POST-TREATMENT INTEGRATED FREQUENCY BANNER */}
           {(scanResult.isAfterTreatment || scanResult.treatmentName) && (
-            <div className="p-5 rounded-3xl bg-gradient-to-r from-emerald-950/90 via-slate-900 to-teal-950/90 border-2 border-emerald-500/60 shadow-xl shadow-emerald-950/50 space-y-3 animate-fade-in">
+            <div className="p-5 rounded-3xl bg-gradient-to-r from-emerald-950/90 via-slate-900 to-teal-950/90 border-2 border-emerald-500/60 shadow-xl shadow-emerald-950/50 space-y-4 animate-fade-in">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300 shrink-0">
@@ -385,16 +492,104 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                   </div>
                 </div>
 
-                {onOpenComparison && comparisonPairAvailable && (
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  {onOpenComparison && comparisonPairAvailable && (
+                    <button
+                      onClick={onOpenComparison}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <TrendingUp className="w-4 h-4" />
+                      <span>Öncesi & Sonrası Raporu</span>
+                    </button>
+                  )}
+
                   <button
-                    onClick={onOpenComparison}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-1.5 shrink-0"
+                    onClick={handleDownloadPDF}
+                    disabled={isExportingPDF}
+                    className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs shadow-lg shadow-teal-600/25 transition-all flex items-center gap-1.5 cursor-pointer"
                   >
-                    <TrendingUp className="w-4 h-4" />
-                    <span>Öncesi & Sonrası Dönüşüm Raporu</span>
+                    <Download className="w-4 h-4" />
+                    <span>{isExportingPDF ? 'Hazırlanıyor...' : 'Öncesi / Sonrası PDF İndir'}</span>
                   </button>
-                )}
+                </div>
               </div>
+
+              {/* Paranormal Energy & Entity Cleansing Confirmation */}
+              <div className="p-3.5 rounded-2xl bg-slate-950/75 border border-emerald-500/40 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <span className="text-xs font-bold text-emerald-300">
+                      Paranormal Enerji & Varlık Tespiti Arındırma Onayı
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] font-mono">
+                      Öncesi: %{preParanormalPercent}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-[11px] font-black font-mono">
+                      Paranormal Enerji / Varlık Tespiti: %0
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-bold font-mono">
+                      Yıldız: %{preStarPercent} → %{currentStarPercent}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {[
+                    'Paranormal enerjiler temizliği yapılmıştır',
+                    'Yıldız yükseltilmiştir',
+                    'Varlık enerjisi temizlenmiştir',
+                    'Paranormal enerji / varlık tespiti: %0',
+                  ].map((msg) => (
+                    <div
+                      key={msg}
+                      className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-200 flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>{msg}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Loaded Frequencies & Detailed Benefits */}
+              {loadedFreqsList.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Yüklenen Frekanslar ve Detaylı Faydaları ({loadedFreqsList.length} Frekans)</span>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {loadedFreqsList.map((freqItem, idx) => (
+                      <div
+                        key={`${freqItem.name}_${idx}`}
+                        className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-emerald-300">
+                            {idx + 1}. {freqItem.name}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[10px] font-mono shrink-0">
+                            {freqItem.frequencyHz} Hz
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-medium">
+                          Kategori: {freqItem.category}
+                          {freqItem.targetCenter ? ` • Hedef: ${freqItem.targetCenter}` : ''}
+                        </div>
+                        <p className="text-[11px] text-slate-300 leading-relaxed">
+                          <strong className="text-emerald-400">Faydaları:</strong> {freqItem.detailedBenefits}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <p className="text-xs text-slate-300 leading-relaxed">
                 Bu analiz raporu, uygulanan <strong>{scanResult.treatmentName || 'Frekans Yüklemesi'}</strong> ({scanResult.frequencyHz} Hz) seansı sonrası biyo-alanınıza, aurik kalkanınıza ve hücresel canlılığınıza işlenen harmonik rezonans değerlerini yansıtmaktadır.
@@ -561,6 +756,92 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 </div>
               </div>
 
+              {/* Paranormal Energy & Entity Detection Status Card */}
+              <div
+                className={`p-4 sm:p-5 rounded-2xl border space-y-3 ${
+                  isPostCleanse
+                    ? 'bg-emerald-950/25 border-emerald-500/45'
+                    : 'bg-amber-950/20 border-amber-500/40'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    {isPostCleanse ? (
+                      <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                    ) : (
+                      <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0" />
+                    )}
+                    <div>
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-100">
+                        Paranormal Enerji, Varlık Tespiti & Yıldız Seviyesi Analizi
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        {isPostCleanse
+                          ? 'Frekans yüklemesi sonrası tüm parazit, negatif etki ve varlık enerjileri arındırılmıştır.'
+                          : scanResult.paranormalAnalysis?.summary ||
+                            'Canlı optik ve biyomanyetik sensörlerle ön tarama paranormal parazit ve yıldız seviyesi tespiti yapılmıştır.'}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-black font-mono shrink-0 ${
+                      isPostCleanse
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                    }`}
+                  >
+                    Paranormal / Varlık Tespiti: %{currentParanormalPercent}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="p-3 rounded-xl bg-slate-950/75 border border-slate-800 flex items-center justify-between">
+                    <span className="text-xs text-slate-400">Paranormal Enerji Tespiti</span>
+                    <span
+                      className={`text-sm font-black font-mono ${
+                        isPostCleanse ? 'text-emerald-400' : 'text-amber-300'
+                      }`}
+                    >
+                      %{currentParanormalPercent}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-950/75 border border-slate-800 flex items-center justify-between">
+                    <span className="text-xs text-slate-400">Varlık Enerjisi Tespiti</span>
+                    <span
+                      className={`text-sm font-black font-mono ${
+                        isPostCleanse ? 'text-emerald-400' : 'text-rose-300'
+                      }`}
+                    >
+                      %{currentEntityPercent}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-950/75 border border-slate-800 flex items-center justify-between">
+                    <span className="text-xs text-slate-400">Yıldız Seviyesi</span>
+                    <span className="text-sm font-black font-mono text-amber-300">
+                      %{currentStarPercent}
+                    </span>
+                  </div>
+                </div>
+
+                {isPostCleanse ? (
+                  <div className="flex flex-wrap gap-2">
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300">
+                      ✓ Paranormal enerjiler temizliği yapılmıştır
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300">
+                      ✓ Yıldız yükseltilmiştir
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300">
+                      ✓ Varlık enerjisi temizlenmiştir
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-amber-200/80">
+                    Not: Aşağıdaki <strong>Tüm Menü (Çoklu Frekans)</strong> veya önerilen frekanslardan bir ya da birden fazlasını yüklediğinizde paranormal enerji ve varlık tespiti <strong>%0</strong>&apos;a düşürülür ve yıldızınız yükseltilir.
+                  </p>
+                )}
+              </div>
+
               {/* DIRECT ACTION: FAST FREQUENCY LOADING BANNER */}
               {isHuman ? (
                 <div className="p-5 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-slate-900 to-indigo-950/80 border border-emerald-500/40 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl shadow-emerald-950/40">
@@ -571,7 +852,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                     <div>
                       <h4 className="text-sm font-bold text-slate-100">Düzeltici & Dengeleyici Frekansı Hemen Yükle</h4>
                       <p className="text-xs text-slate-300">
-                        Taranan biyo-alanınıza en uygun tavsiye: <strong className="text-amber-300">{topEsma.name}</strong> ({(topEsma as any).frequency || (topEsma as any).frequencyHz || 528} Hz) veya <strong className="text-orange-300">{topMantra.name}</strong>
+                        Taranan biyo-alanınıza en uygun tavsiye: <strong className="text-amber-300">{topEsma.name}</strong> ({(topEsma as any).frequency || (topEsma as any).frequencyHz || 528} Hz) veya menüden istediğiniz tüm frekansları çoklu seçin.
                       </p>
                     </div>
                   </div>
@@ -606,10 +887,10 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                     <button
                       onClick={() => setIsMenuPickerOpen(true)}
                       className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/25 transition-all cursor-pointer"
-                      title="Tüm İslami, Doğu ve Çakra Frekans Menüsünü Aç"
+                      title="Menüdeki Tüm Frekansları Aç ve Birden Fazla Frekans Seç"
                     >
                       <Grid className="w-4 h-4" />
-                      <span>99 Esma & Menü</span>
+                      <span>Tüm Menü (Çoklu Frekans)</span>
                     </button>
                   </div>
                 </div>
@@ -1346,14 +1627,14 @@ export const ReportModal: React.FC<ReportModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-slate-400 text-center sm:text-left">
+        <div className="px-3.5 sm:px-6 py-3 sm:py-4 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 shrink-0">
+          <p className="text-[11px] sm:text-xs text-slate-400 text-center sm:text-left">
             {isHuman 
               ? 'Frekans butonuna tıklayarak biyo-alanınıza anında rezonans aktarımını başlatabilirsiniz.'
               : 'Nesne / Cisim analizi tamamlandı. Frekans yüklemesi için kamerada insan algılanmalıdır.'}
           </p>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
             <button
               onClick={handleDownloadPDF}
               disabled={isExportingPDF}

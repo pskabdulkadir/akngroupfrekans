@@ -279,6 +279,28 @@ export interface AyetRecommendation {
   [key: string]: any;
 }
 
+export interface LoadedFrequencyDetail {
+  id?: string;
+  name: string;
+  frequencyHz: number;
+  type: string;
+  category: string;
+  detailedBenefits: string;
+  description?: string;
+  targetCenter?: string;
+}
+
+export interface ParanormalAnalysisData {
+  paranormalRiskPercent: number;
+  entityEnergyPercent: number;
+  auraIntegrityPercent: number;
+  starElevationPercent: number;
+  statusLabel: string;
+  cleansingApplied: boolean;
+  cleansingMessages: string[];
+  summary: string;
+}
+
 export interface ScanResult {
   id: string;
   timestamp: number;
@@ -301,6 +323,15 @@ export interface ScanResult {
   kundaliniResonance: number;
   isAfterTreatment?: boolean;
   treatmentName?: string;
+  loadedFrequencies?: LoadedFrequencyDetail[];
+  paranormalAnalysis?: ParanormalAnalysisData;
+  preScanSnapshot?: {
+    bioEnergyLevel: number;
+    frequencyHz: number;
+    paranormalRiskPercent: number;
+    entityEnergyPercent: number;
+    starElevationPercent: number;
+  };
   recommendedEsmas: any[];
   recommendedAyets: any[];
   recommendedMantras?: any[];
@@ -398,6 +429,7 @@ export interface DealerPackage {
   popular?: boolean;
   targetAudience: string;
   unitCostText: string;
+  currency?: 'USD';
   features: string[];
 }
 

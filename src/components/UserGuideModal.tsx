@@ -103,16 +103,13 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ isOpen, onClose 
   // Full Narration Script
   const playFullGuide = () => {
     voiceAssistant.unlockMobileSpeech();
-    const script = `AuraBio Frekans Kuantum Biyo-Rezonans ve Evrensel Kadim Şifa Sistemi Kapsamlı Kullanım Kılavuzuna hoş geldiniz. 
-    Sistemimiz; canlı optik kamera spektrometresiyle insan biyo-alanını, 7 çakrayı, 5 letaif nur merkezini ve aura plazma yoğunluğunu ölçer.
-    Ayrıca sistemimize entegre edilen ileri düzey teknolojiler şunlardır:
-    Bir: Aura-Sync Akıllı Saat Köprüsü. Web Bluetooth ile canlı nabız ve kalp hız değişkenliği okunarak frekans dinamik optimize edilir.
-    İki: MindSpace Stüdyosu. AI Yaşam Koçu Aura-Journal, 24 saatlik Biyo-Ritim Circadian senkronizasyonu, Sesli Niyet Labirenti, AI Rüya Çözümleyicisi ve Grup Aura Çemberi.
-    Üç: AI Kutsal Geometri Mandala Üreticisi. Seçtiğiniz çakra ve solfejyo frekansına göre dinamik yaşam çiçeği, torus ve metatron küpü geometrileri üretilir.
-    Dört: Yedi Günlük AI Bütünsel Arınma Kampları ve Küresel Frekans Isı Haritası.
-    Beş: 50'den fazla biyo-alan dengesi için özel hazırlanmış Şifa Ansiklopedisi ve 10 saniyelik mikrofonlu Biyo-Akustik Ön ve Son Tarama Motoru.
-    Altı: 302'den fazla frekans barındıran 6 Kadim Şifa Ekolü, 8 sekmeli entegre raporlama, dönüşüm karşılaştırma motoru, SOS Sakinleştirici ve Derin Uyku Tüneli.
-    Taramalarınızı tamamlayıp canlı fotoğraflı PDF ve Word teknik raporlarınızı güvenle alabilirsiniz. Şifalı seanslar dileriz.`;
+    const script = `AKN Global Group akngroupfrekans Biyo-Rezonans, Çakra, Letaif ve Ses Motoru Kullanım Kılavuzuna hoş geldiniz.
+    Sistemimiz beyaz-yeşil karşılama ekranından tek tıkla açılır ve dilediğiniz an karşılama sayfasına geri dönebilirsiniz.
+    Bir: Canlı optik kamera spektrometresiyle insan biyo-alanını, 7 çakrayı, 5 letaif merkezini ve Paranormal Enerji oranını ölçer.
+    İki: Tarama sonrası menüde yer alan tüm frekanslardan bir veya birden fazla frekansı aynı anda seçip yükleyebilirsiniz.
+    Üç: Yükleme tamamlandığında hazırlanan Öncesi ve Sonrası PDF veya Word raporunda yüklenen frekansların faydaları detaylı gösterilir; Paranormal Enerji ve Varlık Tespiti yüzde 0 olarak temizlenip yıldız yükseltilmiştir doğrulaması yer alır.
+    Dört: Bayi ve seans kredisi sistemi tüm 14 pakette 1 dolar birim seans maliyetiyle çalışır ve yönetici onayıyla tek seferde aktive edilir.
+    Tüm butonlar Android ve iOS telefonlarda taşmayacak şekilde optimize edilmiştir. Sağlıklı seanslar dileriz.`;
 
     setActiveSpeechStep(-1);
     voiceAssistant.speak(script, true);
@@ -132,27 +129,27 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ isOpen, onClose 
   const stepTexts = [
     {
       step: 1,
-      title: "1. Adım: Cihaz Girişi & Yetkili Hesap Aktivasyonu",
-      desc: "Sistemi kullanmak için e-posta ve şifrenizle giriş yapın veya lisanslı üyelik hesabınızı aktive edin. Çevrimdışı mod desteği sayesinde internet kesilse dahi tüm analiz ve 302+ frekans ses sentezi kesintisiz çalışır.",
-      voiceText: "Birinci Adım: Cihaz Girişi ve Yetkili Hesap Aktivasyonu. Sisteme kayıtlı kullanıcı bilgilerinizle güvenle giriş yapabilir veya üyelik paketinizi başlatabilirsiniz. Sistemimiz çevrimdışı ortamlarda dahi tam performansla çalışır."
+      title: "1. Adım: Karşılama Ekranı, Giriş & Yönetici Onaylı Kredi Sistemi",
+      desc: "AKN Global Group akngroupfrekans karşılama ekranından giriş yapın. Bayi kayıtlarında yönetici onayı verildiği anda yalnızca seçilen paketin seans kredileri tek seferde tanımlanır ve hesabınız anında açılır. Dilediğiniz zaman üst menüden karşılama sayfasına dönebilirsiniz.",
+      voiceText: "Birinci Adım: Karşılama Ekranı ve Giriş. AKN Global Group akngroupfrekans karşılama sayfasından tek tıkla sisteme geçin. Bayi başvuruları yönetici tarafından onaylandığında seçilen paket krediniz tek seferde otomatik tanımlanır."
     },
     {
       step: 2,
       title: "2. Adım: Kamerayı Konumlandırma & Akıllı İnsan Tespiti",
       desc: "Kamerayı yüzünüze ve üst bedeninize hizalayın. Sistemdeki akıllı optik güvenlik filtresi, kadrajda insan yoksa veya cansız nesne varsa taramayı kilitler. İnsan algılandığı an yeşil onay simgesi açılır.",
-      voiceText: "İkinci Adım: Kamerayı Konumlandırma ve Akıllı İnsan Tespiti. Kamerayı yüzünüze hizalayın. Ortam ışığının dengeli olmasına dikkat edin. Kamera kadrajında insan olmadığı sürece tarama butonları kilitli kalacak ve ekranda Kamerayı İnsana Çevirin uyarısı belirecektir. İnsan yüzü algılandığı anda kilit kalkacaktır."
+      voiceText: "İkinci Adım: Kamerayı Konumlandırma ve Akıllı İnsan Tespiti. Kamerayı yüzünüze hizalayın. Kamera kadrajında insan algılandığı anda tarama kilidi otomatik olarak kalkar."
     },
     {
       step: 3,
-      title: "3. Adım: Biyo-Aura Taramasını Başlatma (Optik Spektrometre)",
-      desc: "'Biyo-Aura Taramasını Başlat' butonuna basın. Yaklaşık 3 saniye süren canlı spektral analiz esnasında foton matrisi, Kirlian plazma yoğunluğu, 7 çakra ve 5 letaif titreşimleri ölçülür.",
-      voiceText: "Üçüncü Adım: Biyo-Aura Taramasını Başlatma. Taramayı Başlat butonuna dokunduğunuzda canlı foton spektrometresi devreye girer. Lütfen tarama süresince sabit durun. Sistem anlık olarak auranızı, baskın renk dalga boyunu ve enerji akışınızı hesaplar."
+      title: "3. Adım: Ön Tarama & Paranormal Enerji Tespiti",
+      desc: "'Biyo-Aura Taramasını Başlat' butonuna basın. 3 saniyelik optik analizde 7 çakra, 5 letaif, duygusal denge ve tarama öncesi Paranormal Enerji / Varlık Tespiti oranı ölçülerek Ön Tarama raporu oluşturulur.",
+      voiceText: "Üçüncü Adım: Ön Tarama ve Paranormal Enerji Tespiti. Tarama başlatıldığında yedi çakra, beş letaif ve ön tarama paranormal enerji oranı canlı olarak ölçülür."
     },
     {
       step: 4,
-      title: "4. Adım: 8 Sekmeli Rapor, Frekans Yükleme & Dönüşüm Karşılaştırması",
-      desc: "Tarama tamamlandığında canlı fotoğrafınızın yer aldığı 8 sekmeli detaylı rapor açılır. 302+ kadim frekanstan veya Şifa Ansiklopedisinden seçim yaparak seans başlatabilir, seans bitiminde 'Öncesi vs Sonrası' dönüşüm analizini görüntüleyebilirsiniz.",
-      voiceText: "Dördüncü Adım: Sekiz Sekmeli Rapor, Frekans Yükleme ve Dönüşüm Karşılaştırması. Tarama bitiminde detaylı raporunuz ekrana gelir. İsterseniz akıllı saatinizi bağlayarak canlı kalp ritminizi izleyebilir, 302'den fazla kadim frekans arasından uygun olanı seçebilir, doğa sesleri ve binaural vuruşlarla birlikte yükleyebilir, seans sonrası dönüşümü karşılaştırabilir ve PDF raporunuzu indirebilirsiniz."
+      title: "4. Adım: Çoklu Frekans Yükleme & Öncesi/Sonrası Arınma Raporu",
+      desc: "Tarama sonrası menüdeki tüm frekanslardan bir veya birden fazla frekans seçip yükleyin. Seans bitiminde yüklenen frekansların detaylı faydaları ve 'Paranormal enerjiler temizliği yapılmıştır, yıldız yükseltilmiştir, varlık enerjisi temizlenmiştir (Paranormal Tespit: %0)' doğrulamasıyla Öncesi/Sonrası PDF ve Word raporunu indirin.",
+      voiceText: "Dördüncü Adım: Çoklu Frekans Yükleme ve Öncesi Sonrası Arınma Raporu. Menüdeki tüm frekanslardan birden fazla seçim yaparak seans başlatabilirsiniz. Seans sonunda yüklediğiniz frekansların detaylı faydaları ve paranormal enerji tespitinin yüzde sıfıra indiği öncesi sonrası raporunuz hazırlanır."
     }
   ];
 
@@ -168,13 +165,13 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ isOpen, onClose 
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg sm:text-xl font-black text-slate-100">Kullanım Kılavuzu & Sesli Rehber</h2>
+                <h2 className="text-base sm:text-xl font-black text-slate-100">Kullanım Kılavuzu & Sesli Rehber</h2>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold uppercase tracking-wider">
-                  v5.5 Enterprise Sürüm
+                  akngroupfrekans Güncel Sürüm
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                AuraBio Frekans, Akıllı Saat Köprüsü, MindSpace Studio, AI Mandala, 7 Günlük Kamp, Küresel Harita ve 50+ Denge Alanı Ansiklopedisi
+                AKN Global Group • Çoklu Frekans Yükleme, Paranormal %0 Arınma Doğrulaması, Öncesi/Sonrası Raporlama ve Akıllı Modüller
               </p>
             </div>
           </div>
@@ -870,7 +867,25 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ isOpen, onClose 
                   <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800"><strong>5. Çakralar:</strong> 7 çakranın enerji yüzdeleri ve blokajları</div>
                   <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800"><strong>6. Letaifler:</strong> Tasavvufi 5 nur merkezinin nuraniyet analizi</div>
                   <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800"><strong>7. Kişisel Protokoller:</strong> Önerilen şifa esmaları, mantraları ve beslenme</div>
-                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800"><strong>8. Tüm İnovasyonlar:</strong> Saat köprüsü, mandala, harita ve kamp entegrasyonu</div>
+                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800"><strong>8. Paranormal & Çoklu Frekans:</strong> Öncesi/sonrası %0 arınma, yıldız yükseltme ve yüklenen tüm frekans faydaları</div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-3xl bg-emerald-950/40 border border-emerald-500/40 space-y-2.5 text-xs">
+                <div className="font-bold text-emerald-300 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Güncel Paranormal Arınma & Çoklu Frekans Rapor Standardı</span>
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Tarama sonrası menüden birden fazla frekans seçilerek yükleme tamamlandığında hazırlanan indirilebilir Öncesi / Sonrası PDF ve Word raporunda aşağıdaki doğrulama yer alır:
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2.5 rounded-xl bg-slate-900 border border-emerald-500/30 text-emerald-200 font-semibold">
+                    ✓ Paranormal enerjiler temizliği yapılmıştır • Yıldız yükseltilmiştir • Varlık enerjisi temizlenmiştir (Paranormal Tespit: %0)
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-900 border border-teal-500/30 text-teal-200 font-semibold">
+                    ✓ Yüklenen tüm frekansların Hz değerleri ve detaylı faydaları liste halinde rapora işlenir.
+                  </div>
                 </div>
               </div>
             </div>
@@ -1031,18 +1046,23 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ isOpen, onClose 
               </div>
               
               <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-1">
-                <div className="font-bold text-slate-200 text-xs">Soru: AuraBio tıbbi bir teşhis cihazı mıdır?</div>
-                <p className="text-xs text-slate-400">Cevap: Hayır, AuraBio tıbbi bir teşhis veya tedavi cihazı değil; biyo-rezonans, zihinsel rahatlama ve manevi denge destek yazılımıdır.</p>
+                <div className="font-bold text-slate-200 text-xs">Soru: AuraBio (akngroupfrekans) tıbbi bir teşhis cihazı mıdır?</div>
+                <p className="text-xs text-slate-400">Cevap: Hayır, AKN Global Group — akngroupfrekans tıbbi bir teşhis veya tedavi cihazı değil; bireysel farkındalık, yaşam kalitesi ve enerji dengeleme amaçlı dijital analiz yazılımıdır.</p>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-1">
-                <div className="font-bold text-slate-200 text-xs">Soru: İnternetim kesilirse sistem çalışır mı?</div>
-                <p className="text-xs text-slate-400">Cevap: Evet! AuraBio PWA ve yerel motor mimarisine sahiptir. Tüm kamera analizleri, Web Audio ses sentezi ve PDF üretimi cihazınızda çevrimdışı olarak çalışır.</p>
+                <div className="font-bold text-slate-200 text-xs">Soru: Yönetici "Sistemi Durdur" butonuna bastığında ne olur?</div>
+                <p className="text-xs text-slate-400">Cevap: Sistem bakım ve güncelleme moduna geçerek ziyaretçilere kilitlenir ve ekranda "Sistem Güncelleniyor" bilgisi gösterilir. Yalnızca yetkili yönetici işlem yapabilir; butona tekrar tıklandığında sistem anında aktif hale gelir.</p>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-1">
-                <div className="font-bold text-slate-200 text-xs">Soru: Akıllı saat olmadan kullanabilir miyim?</div>
-                <p className="text-xs text-slate-400">Cevap: Elbette. Akıllı saat köprüsü opsiyonel bir biyometrik destektir; saat olmadan da kamera ve mikrofonla tam tarama yapabilirsiniz.</p>
+                <div className="font-bold text-slate-200 text-xs">Soru: Bayi kayıt olduğunda krediler nasıl yüklenir?</div>
+                <p className="text-xs text-slate-400">Cevap: Yeni bayiler 0 kredi ve onay bekliyor durumu ile kaydolur. Yönetici onayladığında yalnızca satın alınan paketteki seans kredisi (1,00 $ / Seans) hesabına tek seferde otomatik olarak yüklenir ve Bayi Paneli aktif olur.</p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-1">
+                <div className="font-bold text-slate-200 text-xs">Soru: Tarama sonrası birden fazla frekans seçebilir miyim?</div>
+                <p className="text-xs text-slate-400">Cevap: Evet! Tarama sonrasında menüde bulunan tüm frekanslardan bir veya birden fazla frekansı aynı anda seçip yükleyebilir, sonrasında tüm faydaların ve %0 paranormal arınmanın yer aldığı Öncesi/Sonrası raporunu indirebilirsiniz.</p>
               </div>
             </div>
           )}
@@ -1050,10 +1070,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ isOpen, onClose 
         </div>
 
         {/* Modal Bottom Footer */}
-        <div className="p-4 sm:p-5 bg-slate-950 border-t border-slate-800 flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>AKN GLOBAL GROUP LTD • AuraBio Frekans Kuantum Biyo-Rezonans Sistemi</span>
+            <span>AKN GLOBAL GROUP • akngroupfrekans Biyo-Rezonans Sistemi</span>
           </div>
 
           <button

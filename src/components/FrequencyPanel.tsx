@@ -8,7 +8,8 @@ import {
   Filter, 
   Info,
   Heart,
-  Volume2
+  Volume2,
+  ArrowLeft
 } from 'lucide-react';
 import { ESMA_LIST, EsmaItem } from '../data/esmaData';
 import { AYET_LIST, AyetItem } from '../data/ayetData';
@@ -20,6 +21,7 @@ interface FrequencyPanelProps {
   onSelectFrequency: (selection: TreatmentSelection) => void;
   onGoBack?: () => void;
   onGoHome?: () => void;
+  onReturnToWelcome?: () => void;
 }
 
 export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
@@ -27,6 +29,7 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
   onSelectFrequency,
   onGoBack,
   onGoHome,
+  onReturnToWelcome,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'esma' | 'ayet'>(() => {
     try {
@@ -76,7 +79,7 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6 overflow-x-hidden">
       
       {/* Top Navigation Bar with Back & Home Buttons */}
       <PageNavBar
@@ -86,14 +89,27 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
         badge={activeSubTab === 'esma' ? `99 Esma (${ESMA_LIST.length})` : `Şifa Ayetleri (${AYET_LIST.length})`}
         onGoBack={onGoBack}
         onGoHome={onGoHome}
+        rightActions={
+          onReturnToWelcome ? (
+            <button
+              type="button"
+              onClick={onReturnToWelcome}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer"
+              title="Karşılama Sayfasına Dön"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              <span>Karşılama Sayfasına Dön</span>
+            </button>
+          ) : undefined
+        }
       />
 
       {/* Main Filter & Subtab Controls */}
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4 bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
-        <div className="flex items-center gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800 w-full md:w-auto">
+      <div className="flex flex-col md:flex-row items-center justify-between gap-3 sm:gap-4 bg-slate-900/80 p-3 sm:p-4 rounded-2xl border border-slate-800">
+        <div className="flex items-center gap-1.5 sm:gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800 w-full md:w-auto">
           <button
             onClick={() => handleSubTabChange('esma')}
-            className={`flex-1 md:flex-initial px-5 py-2.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+            className={`flex-1 md:flex-initial px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg font-bold text-[11px] sm:text-xs transition-all cursor-pointer ${
               activeSubTab === 'esma'
                 ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
                 : 'text-slate-400 hover:text-slate-200'
@@ -103,7 +119,7 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
           </button>
           <button
             onClick={() => handleSubTabChange('ayet')}
-            className={`flex-1 md:flex-initial px-5 py-2.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+            className={`flex-1 md:flex-initial px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg font-bold text-[11px] sm:text-xs transition-all cursor-pointer ${
               activeSubTab === 'ayet'
                 ? 'bg-teal-500 text-slate-950 shadow-md shadow-teal-500/20'
                 : 'text-slate-400 hover:text-slate-200'
@@ -158,17 +174,17 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
             return (
               <div
                 key={esma.id}
-                className="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-amber-500/40 transition-all flex flex-col justify-between space-y-4 group hover:shadow-xl hover:shadow-amber-950/20"
+                className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-amber-500/40 transition-all flex flex-col justify-between space-y-4 group hover:shadow-xl hover:shadow-amber-950/20 min-w-0"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3 mb-2">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-100 group-hover:text-amber-300 transition-colors">
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold text-slate-100 group-hover:text-amber-300 transition-colors break-words">
                         {esma.name}
                       </h3>
                       <span className="text-[11px] text-amber-400/80 font-medium">{cat}</span>
                     </div>
-                    <span className="text-xl font-arabic text-amber-300/90 font-bold bg-slate-950/60 px-3 py-1 rounded-lg border border-amber-500/20">
+                    <span className="text-xl font-arabic text-amber-300/90 font-bold bg-slate-950/60 px-2.5 py-1 rounded-lg border border-amber-500/20 shrink-0">
                       {esma.arabic}
                     </span>
                   </div>
@@ -178,21 +194,21 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
                   </p>
 
                   <div className="p-2.5 rounded-xl bg-slate-950/50 border border-slate-850 space-y-1 text-[11px] text-slate-400">
-                    <div className="flex justify-between">
-                      <span>Manevi Fayda:</span>
+                    <div className="flex justify-between gap-2">
+                      <span className="shrink-0">Manevi Fayda:</span>
                       <span className="text-slate-300 font-medium text-right line-clamp-1">{benefit}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Letaif / Çakra:</span>
-                      <span className="text-indigo-300 font-medium">{letaif}</span>
+                    <div className="flex justify-between gap-2">
+                      <span className="shrink-0">Letaif / Çakra:</span>
+                      <span className="text-indigo-300 font-medium text-right truncate">{letaif}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Bottom Footer Action */}
-                <div className="flex items-center justify-between pt-3 border-t border-slate-800/80">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800/80">
                   <div className="flex items-center gap-1.5 font-mono text-xs text-amber-300">
-                    <Radio className="w-3.5 h-3.5 text-amber-400" />
+                    <Radio className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <span className="font-bold">{freq} Hz</span>
                     <span className="text-[10px] text-slate-500">(Ebced: {ebced})</span>
                   </div>
@@ -206,7 +222,7 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
                         details: esma,
                       });
                     }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 transition-all hover:scale-105"
+                    className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 transition-all hover:scale-105 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     <span>Frekans Yükle</span>
@@ -231,17 +247,17 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
             return (
               <div
                 key={ayet.id}
-                className="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-teal-500/40 transition-all flex flex-col justify-between space-y-4 group hover:shadow-xl hover:shadow-teal-950/20"
+                className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-teal-500/40 transition-all flex flex-col justify-between space-y-4 group hover:shadow-xl hover:shadow-teal-950/20 min-w-0"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-100 group-hover:text-teal-300 transition-colors">
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold text-slate-100 group-hover:text-teal-300 transition-colors break-words">
                         {title}
                       </h3>
                       <span className="text-[11px] text-teal-400/80 font-medium">{surahInfo} • {ayet.healingCategory}</span>
                     </div>
-                    <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-teal-950/60 border border-teal-500/30 text-teal-300">
+                    <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-teal-950/60 border border-teal-500/30 text-teal-300 shrink-0">
                       {ayet.frequencyHz} Hz
                     </span>
                   </div>
@@ -261,21 +277,21 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
                   </div>
 
                   <div className="mt-3 p-2.5 rounded-xl bg-slate-950/50 border border-slate-850 text-[11px] text-slate-400 space-y-1">
-                    <div className="flex justify-between">
-                      <span>Tesir Alanı:</span>
-                      <span className="text-teal-300 font-medium">{field}</span>
+                    <div className="flex justify-between gap-2">
+                      <span className="shrink-0">Tesir Alanı:</span>
+                      <span className="text-teal-300 font-medium text-right">{field}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Manevi Fayda:</span>
-                      <span className="text-slate-300">{benefit}</span>
+                    <div className="flex justify-between gap-2">
+                      <span className="shrink-0">Manevi Fayda:</span>
+                      <span className="text-slate-300 text-right">{benefit}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Bottom Action */}
-                <div className="flex items-center justify-between pt-3 border-t border-slate-800/80">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800/80">
                   <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                    <Sparkles className="w-3.5 h-3.5 text-teal-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-teal-400 shrink-0" />
                     <span>Solfeggio & Biyo-Rezonans Dalgaları</span>
                   </div>
 
@@ -288,7 +304,7 @@ export const FrequencyPanel: React.FC<FrequencyPanelProps> = ({
                         details: ayet,
                       });
                     }}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs shadow-md shadow-teal-500/20 transition-all hover:scale-105"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs shadow-md shadow-teal-500/20 transition-all hover:scale-105 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     <span>Frekansı Yükle</span>

@@ -15,7 +15,7 @@ import {
   Unsubscribe 
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { UserMember, MemberOrder, DEFAULT_MEMBERSHIP_PACKAGES } from './authManager';
+import { UserMember, MemberOrder } from './authManager';
 
 export interface BankInfo {
   bankName: string;
@@ -33,21 +33,237 @@ export interface DealerPackage {
   popular?: boolean;
   targetAudience: string;
   unitCostText: string;
+  currency?: 'USD';
   features: string[];
 }
 
-export const DEFAULT_DEALER_PACKAGES: DealerPackage[] = DEFAULT_MEMBERSHIP_PACKAGES.map(p => ({
-  id: p.id,
-  name: p.name,
-  scanCredits: p.scanCredits,
-  price: p.price,
-  priceText: p.priceText,
-  badge: p.badge ?? '',
-  popular: p.popular,
-  targetAudience: p.targetAudience ?? '',
-  unitCostText: p.unitCostText ?? '',
-  features: p.features
-}));
+export const DEFAULT_DEALER_PACKAGES: DealerPackage[] = [
+  {
+    id: 'pkg-101',
+    name: 'Mini Başlangıç & Deneme Paketi',
+    scanCredits: 101,
+    price: 101,
+    priceText: '101 $',
+    badge: 'MİNİ DENEME',
+    targetAudience: 'Bireysel frekans analizi ve temel seans uygulamalarına giriş için tasarlanmış başlangıç kredi havuzu paketi.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '101 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Temel Aura & Frekans Analiz Modülleri'
+    ]
+  },
+  {
+    id: 'pkg-201',
+    name: 'Bronz Başlangıç & Seans Paketi',
+    scanCredits: 201,
+    price: 201,
+    priceText: '201 $',
+    badge: 'BAŞLANGIÇ & BİREYSEL',
+    targetAudience: 'Bireysel kullanım için 201 seanslık kredi havuzu ve danışan takip paneli.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '201 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Tam Yetkili Bayi & Danışan Takip Paneli'
+    ]
+  },
+  {
+    id: 'pkg-302',
+    name: 'Gümüş Standart Terapist Paketi',
+    scanCredits: 302,
+    price: 302,
+    priceText: '302 $',
+    badge: 'STANDART TERAPİST',
+    targetAudience: 'Aktif terapistler için 302 seans kredisi ve çoklu frekans rejimi.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '302 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Çoklu Frekans Rejimi & Çakra Raporlama'
+    ]
+  },
+  {
+    id: 'pkg-402',
+    name: 'Gümüş Plus Terapist Paketi',
+    scanCredits: 402,
+    price: 402,
+    priceText: '402 $',
+    badge: 'TERAPİST & PRATİSYEN',
+    targetAudience: 'Yoğun terapiye sahip terapist ve pratisyenler için 402 seanslık kredi paketi.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '402 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Detaylı Organ, Çakra & Letaif Analiz Raporları'
+    ]
+  },
+  {
+    id: 'pkg-503',
+    name: 'Altın Danışman Paketi',
+    scanCredits: 503,
+    price: 503,
+    priceText: '503 $',
+    badge: 'DANIŞMAN & KOÇ',
+    targetAudience: 'Profesyonel yaşam koçları ve bütünsel sağlık danışmanları için 503 seanslık paket.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '503 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Gelişmiş PDF Raporlama & Özel Protokoller'
+    ]
+  },
+  {
+    id: 'pkg-603',
+    name: 'Altın Pro Danışman Paketi',
+    scanCredits: 603,
+    price: 603,
+    priceText: '603 $',
+    badge: 'EN POPÜLER & F/P',
+    popular: true,
+    targetAudience: 'En yüksek fiyat/performansa sahip profesyonel danışman paketi; 603 seans kredisi ve klinik analitik araçları içerir.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '603 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Klinik Analitik Araçları & VIP Destek'
+    ]
+  },
+  {
+    id: 'pkg-1005',
+    name: 'Platin Klinik & Uzman Paketi',
+    scanCredits: 1005,
+    price: 1005,
+    priceText: '1.005 $',
+    badge: 'UZMAN KLİNİK',
+    targetAudience: 'Uzman klinikler ve çoklu terapi merkezleri için 1.005 seans kredili kurumsal başlangıç programı.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '1.005 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Çoklu Terapi Merkezi & Alt Bayi Yönetimi'
+    ]
+  },
+  {
+    id: 'pkg-1206',
+    name: 'Safir Kurumsal Merkez Paketi',
+    scanCredits: 1206,
+    price: 1206,
+    priceText: '1.206 $',
+    badge: 'SAFİR KURUMSAL',
+    targetAudience: 'Kurumsal sağlıklı yaşam merkezleri için 1.206 seans kredisi.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '1.206 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Kurumsal Grup Aura Senkronizasyonu'
+    ]
+  },
+  {
+    id: 'pkg-1407',
+    name: 'Zümrüt Master Klinik Paketi',
+    scanCredits: 1407,
+    price: 1407,
+    priceText: '1.407 $',
+    badge: 'ZÜMRÜT MASTER',
+    targetAudience: 'Yüksek kapasiteli master klinikler için 1.407 seans kredisi ve gelişmiş spektral veri analizi.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '1.407 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Gelişmiş Spektral Veri Analizi & Arşiv'
+    ]
+  },
+  {
+    id: 'pkg-1608',
+    name: 'Yakut Elit Sağlık Paketi',
+    scanCredits: 1608,
+    price: 1608,
+    priceText: '1.608 $',
+    badge: 'YAKUT ELİT',
+    targetAudience: 'Elit sağlık ve bütünsel terapi merkezleri için 1.608 seanslık kredi paketi.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '1.608 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      '3D Biyo-Aura Simülatörü & Alt Terapist Yetkisi'
+    ]
+  },
+  {
+    id: 'pkg-1809',
+    name: 'Titanyum Entegre Tıp Paketi',
+    scanCredits: 1809,
+    price: 1809,
+    priceText: '1.809 $',
+    badge: 'TİTANYUM ENTEGRE',
+    targetAudience: 'Tamamlayıcı ve entegre tıp merkezleri için 1.809 seans kredisi ve API/Webhook entegrasyon desteği.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '1.809 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'API / Webhook Entegrasyon Desteği & 7/24 VIP Hat'
+    ]
+  },
+  {
+    id: 'pkg-2010',
+    name: 'Elmas Bölge Distribütör Paketi',
+    scanCredits: 2010,
+    price: 2010,
+    priceText: '2.010 $',
+    badge: 'BÖLGE DİSTRİBÜTÖRÜ',
+    targetAudience: 'İl ve bölge distribütörleri için 2.010 seans kredisi, alt bayi kredi transferi ve bölge temsil yetkisi.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '2.010 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Alt Bayi Kredi Transferi & Bölge Temsil Yetkisi'
+    ]
+  },
+  {
+    id: 'pkg-4021',
+    name: 'Master Franchise & Çoklu Şube Paketi',
+    scanCredits: 4021,
+    price: 4021,
+    priceText: '4.021 $',
+    badge: 'ANA FRANCHISE',
+    targetAudience: 'Birden fazla mağazaya sahip zincir merkezleri ve Master Franchise yatırımcıları için 4.021 seans kredisi.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '4.021 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Çoklu Şube, Master Franchise & Whitelabel Desteği'
+    ]
+  },
+  {
+    id: 'pkg-6031',
+    name: 'Kurumsal Mega Ağ & Holding Paketi',
+    scanCredits: 6031,
+    price: 6031,
+    priceText: '6.031 $',
+    badge: 'ENTERPRISE MEGA AĞ',
+    targetAudience: 'Ulusal ve uluslararası sağlık grupları, holdingler ve mega ağ birimleri için 6.031 seans kredili kurumsal paket.',
+    unitCostText: '1,00 $ / Seans',
+    currency: 'USD',
+    features: [
+      '6.031 Seans Kredisi (1,00 $ / Seans)',
+      'Süre Sınırı Yok (Kredileriniz Asla Yanmaz)',
+      'Merkezi Mega Ağ Yönetimi & Özel VIP Sunucu'
+    ]
+  }
+];
 
 export interface Reseller {
   uid: string;
@@ -57,13 +273,15 @@ export interface Reseller {
   email: string;
   phone: string;
   referralCode: string; // e.g. 'AURA-BAYI-5521'
-  commissionRate: number; // percentage e.g. 20 for 20%
+  referredByCode?: string; // Sponsor's referral code
+  sponsorResellerId?: string; // Sponsor's UID
+  commissionRate: number;
   bankInfo: BankInfo;
   status: 'active' | 'pending' | 'suspended';
-  totalEarnings: number; // total commission earned
+  totalEarnings: number;
   paidEarnings: number; // paid out by admin
   pendingEarnings: number; // waiting for payment
-  totalSalesAmount: number; // total sales volume in TRY
+  totalSalesAmount: number; // total sales volume in USD
   totalReferredUsers: number;
   creditsBalance?: number; // Total remaining scan/session credits pool
   dealerPackageId?: string; // Current or last active dealer package
@@ -87,18 +305,26 @@ export interface CreditTransaction {
   requestId?: string; // Unique idempotency key (scan / admin operation) to prevent double-spend
 }
 
+export const DEALER_REFERRAL_COMMISSION_RATE = 40;
+
 export interface CommissionTransaction {
   transactionId: string;
   resellerId: string;
+  sponsorUid?: string;
   resellerName?: string;
   referralCode?: string;
   userId: string; // Masked user ID for privacy (e.g. USR-82F19B)
+  buyerUid?: string;
+  buyerName?: string;
+  buyerEmail?: string;
+  buyerPackageId?: string;
   orderId: string;
   packageName: string;
-  amount: number; // Order total in TRY
-  commissionRate: number; // e.g. 20%
+  amount: number; // Order total in USD
+  commissionRate: number;
   rate?: number;
-  commissionAmount: number; // Earned in TRY
+  commissionAmount: number; // Earned in USD
+  commissionType?: 'dealer_referral' | 'dealer_order' | 'manual_adjustment';
   status: 'pending' | 'approved' | 'paid' | 'rejected';
   createdAt: string;
   paidAt?: string;
@@ -118,7 +344,21 @@ const STORAGE_COMMISSIONS_KEY = 'aurabio_commissions_directory_v1';
 const STORAGE_CREDIT_LOGS_KEY = 'aurabio_credit_logs_directory_v1';
 const STORAGE_ACTIVE_RESELLER_SESSION_KEY = 'aurabio_active_reseller_session_v1';
 const STORAGE_CACHED_REFERRAL_CODE_KEY = 'aurabio_stored_referral_code_v1';
-const STORAGE_DEALER_PACKAGES_KEY = 'aurabio_dealer_packages_v4';
+const STORAGE_DEALER_PACKAGES_KEY = 'aurabio_dealer_packages_v5';
+
+function sanitizeDealerPackage(pkg: any): DealerPackage {
+  const { directSponsorBonus: _ds, monolineBonus: _mb, ...rest } = pkg || {};
+  const cleanFeatures = Array.isArray(rest.features)
+    ? rest.features.filter((f: string) => {
+        const lower = (f || '').toLowerCase();
+        return !lower.includes('direkt sponsor') && !lower.includes('monoline') && !lower.includes('7 derinlik');
+      })
+    : [];
+  return {
+    ...rest,
+    features: cleanFeatures,
+  } as DealerPackage;
+}
 
 /**
  * Get all stored local credit transaction logs
@@ -251,7 +491,7 @@ export async function adminAdjustDealerCredits(
       const outcome = await runTransaction(db, async (transaction) => {
         const snap = await transaction.get(resellerDocRef);
         const existing = snap.exists() ? (snap.data() as Reseller) : reseller;
-        const cur = existing && Number.isFinite(existing.creditsBalance) ? existing.creditsBalance! : 100;
+        const cur = existing && Number.isFinite(existing.creditsBalance) ? existing.creditsBalance! : 0;
         const newVal = Math.max(0, cur + delta);
         const nowIso = new Date().toISOString();
 
@@ -295,7 +535,7 @@ export async function adminAdjustDealerCredits(
       });
     } catch (txErr) {
       console.warn('Firestore admin credit transaction unavailable, using local fallback:', txErr);
-      prev = reseller.creditsBalance !== undefined ? reseller.creditsBalance : 100;
+      prev = reseller.creditsBalance !== undefined ? reseller.creditsBalance : 0;
       next = Math.max(0, prev + delta);
       await recordCreditTransaction({
         resellerId: reseller.uid,
@@ -355,7 +595,7 @@ export async function adminSetDealerCredits(
       const outcome = await runTransaction(db, async (transaction) => {
         const snap = await transaction.get(resellerDocRef);
         const existing = snap.exists() ? (snap.data() as Reseller) : reseller;
-        const cur = existing && Number.isFinite(existing.creditsBalance) ? existing.creditsBalance! : 100;
+        const cur = existing && Number.isFinite(existing.creditsBalance) ? existing.creditsBalance! : 0;
         const newVal = Math.max(0, exactAmount);
         const diff = newVal - cur;
         const nowIso = new Date().toISOString();
@@ -400,7 +640,7 @@ export async function adminSetDealerCredits(
       });
     } catch (txErr) {
       console.warn('Firestore admin set transaction unavailable, using local fallback:', txErr);
-      prev = reseller.creditsBalance !== undefined ? reseller.creditsBalance : 100;
+      prev = reseller.creditsBalance !== undefined ? reseller.creditsBalance : 0;
       next = Math.max(0, exactAmount);
       const fallbackDiff = next - prev;
       await recordCreditTransaction({
@@ -447,7 +687,7 @@ export function getDealerPackages(): DealerPackage[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length >= 13) {
-        return parsed;
+        return parsed.map(sanitizeDealerPackage);
       }
     }
   } catch (e) {
@@ -559,8 +799,15 @@ export function subscribeToDealerPackages(onUpdate: (pkgs: DealerPackage[]) => v
       if (snap.exists()) {
         const data = snap.data();
         if (data && Array.isArray(data.packages) && data.packages.length > 0) {
-          saveDealerPackages(data.packages);
-          onUpdate(data.packages as DealerPackage[]);
+          const isUsdFormat = data.packages.some((p: any) => p.currency === 'USD' || p.id === 'pkg-101' || (typeof p.priceText === 'string' && p.priceText.includes('$')));
+          if (isUsdFormat) {
+            const sanitized = data.packages.map(sanitizeDealerPackage);
+            saveDealerPackages(sanitized);
+            onUpdate(sanitized);
+          } else {
+            saveDealerPackages(DEFAULT_DEALER_PACKAGES);
+            onUpdate(DEFAULT_DEALER_PACKAGES);
+          }
         }
       }
     });
@@ -681,15 +928,18 @@ export async function purchaseDealerPackage(
 
     if (user) {
       const curCredits = user.creditsBalance || 0;
-      finalUserCredits = curCredits + pkg.scanCredits;
+      finalUserCredits = rIdx >= 0 ? newResellerCredits : curCredits + pkg.scanCredits;
 
       const updatedUser: UserMember = {
         ...user,
         role: 'dealer',
         dealerStatus: 'approved',
+        isApproved: true,
         isAllowed: true,
         creditsBalance: finalUserCredits,
         dealerPackageId: pkg.id,
+        cart: [],
+        initialPackageCredited: true,
         paymentStatus: 'PAID',
       };
 
@@ -702,9 +952,12 @@ export async function purchaseDealerPackage(
         await setDoc(docRef, {
           role: 'dealer',
           dealerStatus: 'approved',
+          isApproved: true,
           isAllowed: true,
           creditsBalance: finalUserCredits,
           dealerPackageId: pkg.id,
+          cart: [],
+          initialPackageCredited: true,
           paymentStatus: 'PAID',
           updatedAt: new Date().toISOString(),
         }, { merge: true });
@@ -1295,15 +1548,17 @@ export async function getAllResellers(): Promise<Reseller[]> {
             email: m.email,
             phone: m.dealerDetails?.whatsapp || m.phone,
             referralCode: code,
-            commissionRate: m.dealerDetails?.commissionRate || (m.role === 'admin' ? 30 : 20),
+            referredByCode: (m.referredByCode || '').trim().toUpperCase(),
+            sponsorResellerId: m.resellerId || '',
+            commissionRate: (m.dealerDetails?.commissionRate && m.dealerDetails.commissionRate > 0) ? m.dealerDetails.commissionRate : DEALER_REFERRAL_COMMISSION_RATE,
             creditsBalance: m.creditsBalance !== undefined ? m.creditsBalance : 0,
-            dealerPackageId: m.dealerPackageId || 'silver-dealer',
+            dealerPackageId: m.dealerPackageId || m.selectedPackage || 'pkg-101',
             bankInfo: {
               bankName: m.dealerDetails?.bankInfo?.bankName || '',
               accountHolder: m.dealerDetails?.bankInfo?.accountHolder || m.fullName,
               iban: m.dealerDetails?.bankInfo?.iban || '',
             },
-            status: 'active',
+            status: (m.role === 'admin' || m.dealerStatus === 'approved' || m.isApproved) ? 'active' : 'pending',
             totalEarnings: 0,
             paidEarnings: 0,
             pendingEarnings: 0,
@@ -1395,14 +1650,14 @@ export async function getResellerByCode(code: string): Promise<Reseller | null> 
         email: dealerUser.email,
         phone: dealerUser.dealerDetails?.whatsapp || dealerUser.phone,
         referralCode: dealerUser.dealerDetails?.referralCode || dealerUser.referralCode || clean,
-        commissionRate: dealerUser.dealerDetails?.commissionRate || 20,
+        commissionRate: (dealerUser.dealerDetails?.commissionRate && dealerUser.dealerDetails.commissionRate > 0) ? dealerUser.dealerDetails.commissionRate : DEALER_REFERRAL_COMMISSION_RATE,
         creditsBalance: dealerUser.creditsBalance !== undefined ? dealerUser.creditsBalance : 0,
         bankInfo: {
           bankName: dealerUser.dealerDetails?.bankInfo?.bankName || '',
           accountHolder: dealerUser.dealerDetails?.bankInfo?.accountHolder || dealerUser.fullName,
           iban: dealerUser.dealerDetails?.bankInfo?.iban || '',
         },
-        status: 'active',
+        status: (dealerUser.role === 'admin' || dealerUser.dealerStatus === 'approved' || dealerUser.isApproved) ? 'active' : 'pending',
         totalEarnings: 0,
         paidEarnings: 0,
         pendingEarnings: 0,
@@ -1438,7 +1693,7 @@ export async function getResellerByCode(code: string): Promise<Reseller | null> 
       email: '',
       phone: '',
       referralCode: clean,
-      commissionRate: 20,
+      commissionRate: DEALER_REFERRAL_COMMISSION_RATE,
       creditsBalance: 0,
       bankInfo: {
         bankName: '',
@@ -1492,14 +1747,14 @@ export async function getResellerById(uid: string): Promise<Reseller | null> {
         email: dealerUser.email,
         phone: dealerUser.dealerDetails?.whatsapp || dealerUser.phone,
         referralCode: dealerUser.dealerDetails?.referralCode || `AURA-BAYI-${Math.floor(1000 + Math.random() * 9000)}`,
-        commissionRate: dealerUser.dealerDetails?.commissionRate || 20,
+        commissionRate: (dealerUser.dealerDetails?.commissionRate && dealerUser.dealerDetails.commissionRate > 0) ? dealerUser.dealerDetails.commissionRate : DEALER_REFERRAL_COMMISSION_RATE,
         creditsBalance: dealerUser.creditsBalance !== undefined ? dealerUser.creditsBalance : 0,
         bankInfo: {
           bankName: dealerUser.dealerDetails?.bankInfo?.bankName || '',
           accountHolder: dealerUser.dealerDetails?.bankInfo?.accountHolder || dealerUser.fullName,
           iban: dealerUser.dealerDetails?.bankInfo?.iban || '',
         },
-        status: 'active',
+        status: (dealerUser.role === 'admin' || dealerUser.dealerStatus === 'approved' || dealerUser.isApproved) ? 'active' : 'pending',
         totalEarnings: 0,
         paidEarnings: 0,
         pendingEarnings: 0,
@@ -1693,15 +1948,15 @@ export async function ensureUniqueReferralCodesForAll(): Promise<{ fixedDealersC
             email: m.email,
             phone: m.dealerDetails?.whatsapp || m.phone,
             referralCode: dealerCode,
-            commissionRate: m.dealerDetails?.commissionRate || 20,
+            commissionRate: (m.dealerDetails?.commissionRate && m.dealerDetails.commissionRate > 0) ? m.dealerDetails.commissionRate : DEALER_REFERRAL_COMMISSION_RATE,
             creditsBalance: m.creditsBalance !== undefined ? m.creditsBalance : 0,
-            dealerPackageId: m.dealerPackageId || 'silver-dealer',
+            dealerPackageId: m.dealerPackageId || m.selectedPackage || 'pkg-101',
             bankInfo: {
               bankName: m.dealerDetails?.bankInfo?.bankName || '',
               accountHolder: m.dealerDetails?.bankInfo?.accountHolder || m.fullName,
               iban: m.dealerDetails?.bankInfo?.iban || '',
             },
-            status: 'active',
+            status: (m.role === 'admin' || m.dealerStatus === 'approved' || m.isApproved) ? 'active' : 'pending',
             totalEarnings: 0,
             paidEarnings: 0,
             pendingEarnings: 0,
@@ -1790,38 +2045,60 @@ export async function getOrCreateResellerForUser(user: UserMember): Promise<Rese
   const userUid = typeof user?.uid === 'string' ? user.uid.trim() : '';
   const userEmail = (user.email || '').trim().toLowerCase();
   const fallbackUid = userUid || (userEmail ? `LOCAL-${userEmail.replace(/[^a-z0-9]+/g, '-')}` : '');
+  const expectedStatus: Reseller['status'] =
+    (user.role === 'admin' || user.dealerStatus === 'approved' || user.isApproved) ? 'active' : 'pending';
 
-  // Hydrate from the local session first so the dashboard does not wait on Firestore.
+  // Always check Firestore canonical reseller document first when uid is present
+  if (userUid) {
+    try {
+      const snap = await getDoc(doc(db, 'resellers', userUid));
+      if (snap.exists()) {
+        const remote = { ...snap.data(), uid: snap.id } as Reseller;
+        const localAll = getLocalResellers();
+        const updatedLocal = [remote, ...localAll.filter(r => r.uid !== remote.uid)];
+        saveLocalResellers(updatedLocal);
+        setActiveResellerSession(remote);
+        return remote;
+      }
+    } catch {
+      // fall back to local / getAllResellers below
+    }
+  }
+
+  // Hydrate from local cache only if remote lookup returned nothing
   const localResellers = getLocalResellers();
   const localFound = localResellers.find(r =>
     (userUid && r.uid === userUid) || (userEmail && r.email && r.email.toLowerCase() === userEmail)
   );
   if (localFound) {
-    setActiveResellerSession(localFound);
-    return localFound;
+    const reconciledLocal: Reseller = {
+      ...localFound,
+      status: expectedStatus === 'active' ? 'active' : localFound.status,
+      creditsBalance:
+        expectedStatus === 'active' && Number.isFinite(user.creditsBalance) && (localFound.creditsBalance || 0) === 0
+          ? user.creditsBalance
+          : localFound.creditsBalance,
+    };
+    setActiveResellerSession(reconciledLocal);
+    return reconciledLocal;
   }
 
   const all = await getAllResellers();
-  
+
   // 1. Try to find existing reseller by UID or Email
-  let found = all.find(r => r.uid === userUid || (userEmail && r.email && r.email.toLowerCase() === userEmail));
+  const found = all.find(r => r.uid === userUid || (userEmail && r.email && r.email.toLowerCase() === userEmail));
 
   if (found) {
-    // Ensure referral code is synchronized with dealerDetails if user has one
     if (user.dealerDetails?.referralCode && found.referralCode !== user.dealerDetails.referralCode) {
       found.referralCode = user.dealerDetails.referralCode;
     }
-    // NOTE: Never overwrite `creditsBalance` from the (possibly stale) member session here.
-    // The Firestore `resellers/{uid}` document is the single source of truth for the balance;
-    // using the member's cached balance caused dealer credits to appear as "not decreasing"
-    // after scans. Real-time onSnapshot subscriptions correct the display instantly.
     setActiveResellerSession(found);
     return found;
   }
 
   // 2. Generate unique referral code for this dealer
   const existingCodes = all.map(r => r.referralCode).filter(Boolean);
-  const finalCode = user.dealerDetails?.referralCode?.trim().toUpperCase() 
+  const finalCode = user.dealerDetails?.referralCode?.trim().toUpperCase()
     || generateUniqueReferralCode('AURA-BAYI', existingCodes);
 
   const newReseller: Reseller = {
@@ -1831,15 +2108,15 @@ export async function getOrCreateResellerForUser(user: UserMember): Promise<Rese
     phone: user.dealerDetails?.whatsapp || user.phone || '05XX XXX XX XX',
     referralCode: finalCode,
     referredByCode: (user.referredByCode || '').trim().toUpperCase(),
-    commissionRate: user.dealerDetails?.commissionRate || 20,
-    creditsBalance: user.creditsBalance !== undefined ? user.creditsBalance : 0,
-    dealerPackageId: user.dealerPackageId || 'silver-dealer',
+    commissionRate: (user.dealerDetails?.commissionRate && user.dealerDetails.commissionRate > 0) ? user.dealerDetails.commissionRate : DEALER_REFERRAL_COMMISSION_RATE,
+    creditsBalance: Number.isFinite(user.creditsBalance) ? user.creditsBalance! : 0,
+    dealerPackageId: user.dealerPackageId || user.selectedPackage || 'pkg-101',
     bankInfo: {
       bankName: user.dealerDetails?.bankInfo?.bankName || '',
       accountHolder: user.dealerDetails?.bankInfo?.accountHolder || user.fullName,
       iban: user.dealerDetails?.bankInfo?.iban || '',
     },
-    status: 'active',
+    status: expectedStatus,
     totalEarnings: 0,
     paidEarnings: 0,
     pendingEarnings: 0,
@@ -2036,9 +2313,6 @@ export async function recordNewUserReferral(
 
     if (!targetReseller) return;
 
-    if (newUser?.role === 'dealer') {
-      targetReseller.commissionRate = 40;
-    }
     targetReseller.totalReferredUsers = (targetReseller.totalReferredUsers || 0) + 1;
     targetReseller.updatedAt = new Date().toISOString();
 
@@ -2047,28 +2321,11 @@ export async function recordNewUserReferral(
     if (rIdx >= 0) {
       allResellers[rIdx] = targetReseller;
       saveLocalResellers(allResellers);
-    } else if (newUser?.role === 'dealer') {
-      saveLocalResellers([targetReseller, ...allResellers]);
-    }
-
-    const activeReseller = getActiveResellerSession();
-    if (activeReseller?.uid === targetReseller.uid) {
-      setActiveResellerSession(targetReseller);
     }
 
     try {
       const docRef = doc(db, 'resellers', targetReseller.uid);
-      await setDoc(docRef, {
-        totalReferredUsers: targetReseller.totalReferredUsers,
-        ...(newUser?.role === 'dealer' ? { commissionRate: 40 } : {}),
-        updatedAt: targetReseller.updatedAt,
-      }, { merge: true });
-      if (newUser?.role === 'dealer') {
-        await setDoc(doc(db, 'users', targetReseller.uid), {
-          dealerDetails: { commissionRate: 40 },
-          updatedAt: targetReseller.updatedAt,
-        }, { merge: true });
-      }
+      await setDoc(docRef, { totalReferredUsers: targetReseller.totalReferredUsers, updatedAt: targetReseller.updatedAt }, { merge: true });
     } catch (fsErr) {
       console.debug('Firestore record user referral notice:', fsErr);
     }
@@ -2122,13 +2379,15 @@ export async function registerNewReseller(data: {
 
     const uid = 'RESELLER-' + Math.random().toString(36).substring(2, 8).toUpperCase();
 
+    const storedCode = getStoredReferralCode() || '';
     const newReseller: Reseller = {
       uid,
       resellerName: cleanName,
       email: cleanEmail,
       phone: cleanPhone,
       referralCode: finalCode,
-      commissionRate: data.commissionRate !== undefined ? data.commissionRate : 20, // default 20%
+      referredByCode: storedCode,
+      commissionRate: (data.commissionRate !== undefined && data.commissionRate > 0) ? data.commissionRate : DEALER_REFERRAL_COMMISSION_RATE,
       bankInfo: {
         bankName: data.bankInfo?.bankName || '',
         accountHolder: data.bankInfo?.accountHolder || cleanName,
@@ -2140,6 +2399,7 @@ export async function registerNewReseller(data: {
       pendingEarnings: 0,
       totalSalesAmount: 0,
       totalReferredUsers: 0,
+      creditsBalance: 0,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       notes: data.notes || 'Sistem üzerinden yeni bayi başvurusu',
@@ -2415,93 +2675,259 @@ export function generateTelegramUrlForMessage(message: string, url?: string): st
 }
 
 /**
- * Record a Commission when an order is completed by a member
+ * Recalculate a reseller's financial totals authoritatively from their commission transactions
  */
+export async function recalculateResellerEarningsFromCommissions(
+  resellerId: string,
+  allCommissionsOverride?: CommissionTransaction[]
+): Promise<Reseller | null> {
+  if (!resellerId) return null;
+  try {
+    const comms = allCommissionsOverride
+      ? allCommissionsOverride.filter(c => c.resellerId === resellerId)
+      : await getCommissionsForReseller(resellerId);
+
+    const round2 = (v: number) => Math.round(v * 100) / 100;
+    const paidEarnings = round2(
+      comms
+        .filter(c => c.status === 'paid')
+        .reduce((sum, c) => sum + (Number(c.commissionAmount) || 0), 0)
+    );
+    const pendingEarnings = round2(
+      comms
+        .filter(c => c.status === 'approved')
+        .reduce((sum, c) => sum + (Number(c.commissionAmount) || 0), 0)
+    );
+    const totalEarnings = round2(paidEarnings + pendingEarnings);
+    const totalSalesAmount = round2(
+      comms
+        .filter(c => c.status === 'approved' || c.status === 'paid')
+        .reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
+    );
+
+    const allResellers = await getAllResellers();
+    const idx = allResellers.findIndex(r => r.uid === resellerId);
+    if (idx === -1) return null;
+
+    const nowIso = new Date().toISOString();
+    const updatedReseller: Reseller = {
+      ...allResellers[idx],
+      paidEarnings,
+      pendingEarnings,
+      totalEarnings,
+      totalSalesAmount,
+      updatedAt: nowIso,
+    };
+
+    allResellers[idx] = updatedReseller;
+    saveLocalResellers(allResellers);
+
+    const active = getActiveResellerSession();
+    if (active && active.uid === resellerId) {
+      setActiveResellerSession(updatedReseller);
+    }
+
+    try {
+      await setDoc(
+        doc(db, 'resellers', resellerId),
+        { paidEarnings, pendingEarnings, totalEarnings, totalSalesAmount, updatedAt: nowIso },
+        { merge: true }
+      );
+    } catch (fsErr) {
+      console.debug('Firestore recalculate reseller earnings notice:', fsErr);
+    }
+
+    return updatedReseller;
+  } catch (err) {
+    console.warn('recalculateResellerEarningsFromCommissions notice:', err);
+    return null;
+  }
+}
+
+/**
+ * Core %40 Dealer-Adds-Dealer Commission Engine (Idempotent)
+ * Triggered whenever a dealer adds a new dealer (directly or via invite link + dealer choice)
+ * or when a referred dealer's initial package / subsequent package order is approved.
+ */
+export async function recordDealerReferralCommission(params: {
+  buyerUid: string;
+  buyerName: string;
+  buyerEmail?: string;
+  buyerPackageId?: string;
+  packageName: string;
+  amount: number;
+  orderId: string;
+  sponsorResellerId?: string;
+  referredByCode?: string;
+  status?: 'pending' | 'approved';
+  commissionType?: 'dealer_referral' | 'dealer_order' | 'manual_adjustment';
+  notes?: string;
+}): Promise<CommissionTransaction | null> {
+  try {
+    const cleanAmount = Math.round((Number(params.amount) || 0) * 100) / 100;
+    if (cleanAmount <= 0 || !params.buyerUid || !params.orderId) return null;
+
+    const cleanCode = (params.referredByCode || '').trim().toUpperCase();
+    const cleanSponsorId = (params.sponsorResellerId || '').trim();
+    if (!cleanSponsorId && (!cleanCode || cleanCode === 'DIRECT_CENTRAL')) {
+      return null;
+    }
+
+    // Resolve sponsor reseller (skip self-referral)
+    let sponsor: Reseller | null = null;
+    if (cleanSponsorId && cleanSponsorId !== params.buyerUid && cleanSponsorId !== 'DIRECT_CENTRAL') {
+      sponsor = await getResellerById(cleanSponsorId);
+    }
+    if ((!sponsor || sponsor.uid === params.buyerUid) && cleanCode) {
+      const byCode = await getResellerByCode(cleanCode);
+      if (byCode && byCode.uid !== params.buyerUid) {
+        sponsor = byCode;
+      }
+    }
+
+    if (!sponsor || sponsor.uid === params.buyerUid) return null;
+
+    const rate =
+      typeof sponsor.commissionRate === 'number' && sponsor.commissionRate > 0
+        ? sponsor.commissionRate
+        : DEALER_REFERRAL_COMMISSION_RATE;
+    const commissionAmount = Math.round(((cleanAmount * rate) / 100) * 100) / 100;
+    const transactionId = `COMM-${params.orderId}`;
+    const targetStatus: 'pending' | 'approved' = params.status || 'approved';
+    const nowIso = new Date().toISOString();
+
+    const existingAll = await getAllCommissionsAdmin();
+    const existingTx = existingAll.find(c => c.transactionId === transactionId);
+
+    // If commission already exists:
+    if (existingTx) {
+      // Promote pending -> approved when admin approves the dealer/order
+      if (existingTx.status === 'pending' && targetStatus === 'approved') {
+        await adminUpdateCommissionStatus(
+          transactionId,
+          'approved',
+          params.notes || existingTx.notes
+        );
+        const refreshed = await getAllCommissionsAdmin();
+        return refreshed.find(c => c.transactionId === transactionId) || existingTx;
+      }
+      // Already approved/paid/rejected -> do not double-credit!
+      return existingTx;
+    }
+
+    const txRecord: CommissionTransaction = {
+      transactionId,
+      resellerId: sponsor.uid,
+      sponsorUid: sponsor.uid,
+      resellerName: sponsor.resellerName || sponsor.fullName || 'Yetkili Bayi',
+      referralCode: sponsor.referralCode || cleanCode,
+      userId: maskUserId(params.buyerUid),
+      buyerUid: params.buyerUid,
+      buyerName: params.buyerName,
+      buyerEmail: params.buyerEmail || '',
+      buyerPackageId: params.buyerPackageId || '',
+      orderId: params.orderId,
+      packageName: params.packageName,
+      amount: cleanAmount,
+      commissionRate: rate,
+      rate,
+      commissionAmount,
+      commissionType: params.commissionType || 'dealer_referral',
+      status: targetStatus,
+      createdAt: nowIso,
+      notes:
+        params.notes ||
+        `Bayi Ekleme (%${rate}) Komisyonu — Eklenen Bayi: ${params.buyerName}`,
+    };
+
+    // Persist atomically in Firestore (with idempotency check inside transaction)
+    try {
+      const commRef = doc(db, 'commissions', transactionId);
+      await runTransaction(db, async (transaction) => {
+        const snap = await transaction.get(commRef);
+        if (snap.exists()) {
+          const remote = snap.data() as CommissionTransaction;
+          if (remote.status === 'pending' && targetStatus === 'approved') {
+            await transaction.set(
+              commRef,
+              {
+                status: 'approved',
+                notes: txRecord.notes,
+                updatedAt: nowIso,
+              },
+              { merge: true }
+            );
+          }
+          return;
+        }
+        await transaction.set(commRef, txRecord);
+      });
+    } catch (fsErr) {
+      console.warn('Firestore recordDealerReferralCommission notice (saved locally):', fsErr);
+    }
+
+    // Mirror locally and recalculate sponsor balances authoritatively
+    const latestAll = await getAllCommissionsAdmin();
+    const updatedList = [
+      txRecord,
+      ...latestAll.filter(c => c.transactionId !== transactionId),
+    ];
+    saveLocalCommissions(updatedList);
+
+    await recalculateResellerEarningsFromCommissions(sponsor.uid, updatedList);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aurabio_commissions_updated'));
+      window.dispatchEvent(new CustomEvent('aurabio_resellers_updated'));
+    }
+
+    return txRecord;
+  } catch (err) {
+    console.error('recordDealerReferralCommission error:', err);
+    return null;
+  }
+}
+
+/**
+ * Promote any pending commissions for a buyer UID to approved (e.g. when Admin approves a pending member/cart)
+ */
+export async function approvePendingCommissionsForBuyer(buyerUid: string): Promise<number> {
+  if (!buyerUid) return 0;
+  try {
+    const all = await getAllCommissionsAdmin();
+    const targets = all.filter(c => c.buyerUid === buyerUid && c.status === 'pending');
+    let count = 0;
+    for (const c of targets) {
+      const ok = await adminUpdateCommissionStatus(c.transactionId, 'approved', c.notes);
+      if (ok) count++;
+    }
+    return count;
+  } catch (err) {
+    console.debug('approvePendingCommissionsForBuyer notice:', err);
+    return 0;
+  }
+}
+
 export async function recordCommissionForOrder(
   order: MemberOrder,
   user: UserMember
 ): Promise<CommissionTransaction | null> {
-  try {
-    if (!order || order.amount <= 0 || order.paymentStatus === 'DEMO') {
-      return null;
-    }
-
-    // Determine resellerId from user document or stored referral code
-    let targetReseller: Reseller | null = null;
-    if (user.resellerId) {
-      targetReseller = await getResellerById(user.resellerId);
-    }
-    if (!targetReseller && user.referredByCode) {
-      targetReseller = await getResellerByCode(user.referredByCode);
-    }
-    if (!targetReseller) {
-      const cachedCode = getStoredReferralCode();
-      if (cachedCode) {
-        targetReseller = await getResellerByCode(cachedCode);
-      }
-    }
-
-    // If no reseller found, do not record any fictitious commission
-    if (!targetReseller) {
-      return null;
-    }
-
-    const rate = targetReseller.commissionRate || 20;
-    const commissionAmount = Math.round((order.amount * rate) / 100);
-
-    const transactionId = `COMM-${Math.floor(10000 + Math.random() * 90000)}`;
-    const maskedUser = maskUserId(user.uid);
-
-    const newCommission: CommissionTransaction = {
-      transactionId,
-      resellerId: targetReseller.uid,
-      userId: maskedUser, // Masked for privacy
-      orderId: order.id,
-      packageName: order.packageName || 'AuraBio Lisans Paketi',
-      amount: order.amount,
-      commissionRate: rate,
-      commissionAmount,
-      status: order.paymentStatus === 'PAID' ? 'approved' : 'pending',
-      createdAt: new Date().toISOString(),
-      notes: `${order.userName ? 'Üye' : 'Kullanıcı'} siparişi üzerinden %${rate} komisyon`,
-    };
-
-    // Save commission
-    const allComms = getLocalCommissions();
-    saveLocalCommissions([newCommission, ...allComms]);
-
-    // Update reseller balance & stats
-    targetReseller.totalSalesAmount = (targetReseller.totalSalesAmount || 0) + order.amount;
-    targetReseller.totalEarnings = (targetReseller.totalEarnings || 0) + commissionAmount;
-    if (newCommission.status === 'approved') {
-      targetReseller.pendingEarnings = (targetReseller.pendingEarnings || 0) + commissionAmount;
-    }
-    targetReseller.totalReferredUsers = (targetReseller.totalReferredUsers || 0) + 1;
-    targetReseller.updatedAt = new Date().toISOString();
-
-    const allResellers = getLocalResellers();
-    const rIdx = allResellers.findIndex(r => r.uid === targetReseller!.uid);
-    if (rIdx >= 0) {
-      allResellers[rIdx] = targetReseller;
-      saveLocalResellers(allResellers);
-    }
-
-    // Save to Firestore
-    try {
-      const commDoc = doc(db, 'commissions', transactionId);
-      await setDoc(commDoc, newCommission);
-
-      const resDoc = doc(db, 'resellers', targetReseller.uid);
-      await setDoc(resDoc, targetReseller, { merge: true });
-    } catch (fsErr) {
-      console.warn('Firestore commission record notice:', fsErr);
-    }
-
-    return newCommission;
-  } catch (err) {
-    console.error('Record commission error:', err);
-    return null;
-  }
+  if (!order || !user) return null;
+  const isDealer = user.role === 'dealer' || user.isDealerRequested || user.dealerStatus === 'approved';
+  if (!isDealer) return null;
+  if (!user.resellerId && !user.referredByCode) return null;
+  return recordDealerReferralCommission({
+    buyerUid: user.uid,
+    buyerName: user.dealerDetails?.companyName || user.fullName,
+    buyerEmail: user.email,
+    buyerPackageId: order.packageId,
+    packageName: order.packageName,
+    amount: order.amount,
+    orderId: order.id,
+    sponsorResellerId: user.resellerId,
+    referredByCode: user.referredByCode,
+    status: order.paymentStatus === 'PAID' ? 'approved' : 'pending',
+    commissionType: 'dealer_order',
+  });
 }
 
 /**
@@ -2516,11 +2942,11 @@ export async function getCommissionsForReseller(resellerId: string): Promise<Com
     const snap = await getDocs(q);
     if (!snap.empty) {
       const map = new Map<string, CommissionTransaction>();
+      localList.forEach(c => map.set(c.transactionId, c));
       snap.forEach(d => {
-        const item = d.data() as CommissionTransaction;
+        const item = { ...d.data(), transactionId: (d.data() as any).transactionId || d.id } as CommissionTransaction;
         if (item.transactionId) map.set(item.transactionId, item);
       });
-      localList.forEach(c => map.set(c.transactionId, c));
       return Array.from(map.values()).sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
     }
   } catch (err) {
@@ -2541,7 +2967,7 @@ export async function getAllCommissionsAdmin(): Promise<CommissionTransaction[]>
     const colRef = collection(db, 'commissions');
     const snap = await getDocs(colRef);
     snap.forEach(d => {
-      const item = d.data() as CommissionTransaction;
+      const item = { ...d.data(), transactionId: (d.data() as any).transactionId || d.id } as CommissionTransaction;
       if (item.transactionId) map.set(item.transactionId, item);
     });
   } catch (err) {
@@ -2566,30 +2992,17 @@ export async function adminUpdateCommissionStatus(
     const idx = all.findIndex(c => c.transactionId === transactionId);
     if (idx === -1) return false;
 
-    const comm = all[idx];
-    const prevStatus = comm.status;
+    const comm = { ...all[idx] };
     comm.status = newStatus;
-    if (notes) comm.notes = notes;
+    if (notes !== undefined) comm.notes = notes;
     if (newStatus === 'paid') {
       comm.paidAt = new Date().toISOString();
+    } else if (newStatus === 'pending' || newStatus === 'approved') {
+      delete comm.paidAt;
     }
 
     all[idx] = comm;
     saveLocalCommissions(all);
-
-    // Update reseller balances
-    const reseller = await getResellerById(comm.resellerId);
-    if (reseller) {
-      if (newStatus === 'paid' && prevStatus !== 'paid') {
-        reseller.paidEarnings = (reseller.paidEarnings || 0) + comm.commissionAmount;
-        reseller.pendingEarnings = Math.max(0, (reseller.pendingEarnings || 0) - comm.commissionAmount);
-      } else if (newStatus === 'approved' && prevStatus === 'pending') {
-        reseller.pendingEarnings = (reseller.pendingEarnings || 0) + comm.commissionAmount;
-      } else if (newStatus === 'rejected' && prevStatus === 'approved') {
-        reseller.pendingEarnings = Math.max(0, (reseller.pendingEarnings || 0) - comm.commissionAmount);
-      }
-      await adminSaveReseller(reseller);
-    }
 
     try {
       const docRef = doc(db, 'commissions', transactionId);
@@ -2598,10 +3011,178 @@ export async function adminUpdateCommissionStatus(
       console.warn('Firestore update commission status notice:', fsErr);
     }
 
+    await recalculateResellerEarningsFromCommissions(comm.resellerId, all);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aurabio_commissions_updated'));
+      window.dispatchEvent(new CustomEvent('aurabio_resellers_updated'));
+    }
+
     return true;
   } catch (err) {
     console.error('Update commission status error:', err);
     return false;
+  }
+}
+
+/**
+ * Admin: Edit commission record details (rate, amount, status, notes)
+ */
+export async function adminUpdateCommissionRecord(
+  transactionId: string,
+  updates: {
+    commissionRate?: number;
+    commissionAmount?: number;
+    amount?: number;
+    status?: 'pending' | 'approved' | 'paid' | 'rejected';
+    notes?: string;
+  }
+): Promise<boolean> {
+  try {
+    const all = await getAllCommissionsAdmin();
+    const idx = all.findIndex(c => c.transactionId === transactionId);
+    if (idx === -1) return false;
+
+    const prev = all[idx];
+    const nextStatus = updates.status ?? prev.status;
+    const nextAmount = updates.amount !== undefined ? Math.max(0, Number(updates.amount) || 0) : prev.amount;
+    const nextRate = updates.commissionRate !== undefined ? Math.max(0, Math.min(100, Number(updates.commissionRate) || 0)) : prev.commissionRate;
+    const nextCommAmount =
+      updates.commissionAmount !== undefined
+        ? Math.max(0, Math.round((Number(updates.commissionAmount) || 0) * 100) / 100)
+        : Math.round(((nextAmount * nextRate) / 100) * 100) / 100;
+
+    const updated: CommissionTransaction = {
+      ...prev,
+      amount: nextAmount,
+      commissionRate: nextRate,
+      rate: nextRate,
+      commissionAmount: nextCommAmount,
+      status: nextStatus,
+      notes: updates.notes !== undefined ? updates.notes : prev.notes,
+      paidAt: nextStatus === 'paid' ? (prev.paidAt || new Date().toISOString()) : undefined,
+    };
+
+    all[idx] = updated;
+    saveLocalCommissions(all);
+
+    try {
+      await setDoc(doc(db, 'commissions', transactionId), updated, { merge: true });
+    } catch (fsErr) {
+      console.warn('Firestore update commission record notice:', fsErr);
+    }
+
+    await recalculateResellerEarningsFromCommissions(updated.resellerId, all);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aurabio_commissions_updated'));
+      window.dispatchEvent(new CustomEvent('aurabio_resellers_updated'));
+    }
+
+    return true;
+  } catch (err) {
+    console.error('adminUpdateCommissionRecord error:', err);
+    return false;
+  }
+}
+
+/**
+ * Admin: Delete a commission transaction and recalculate sponsor balances
+ */
+export async function adminDeleteCommissionRecord(transactionId: string): Promise<boolean> {
+  try {
+    const all = await getAllCommissionsAdmin();
+    const target = all.find(c => c.transactionId === transactionId);
+    if (!target) return false;
+
+    const remaining = all.filter(c => c.transactionId !== transactionId);
+    saveLocalCommissions(remaining);
+
+    try {
+      await deleteDoc(doc(db, 'commissions', transactionId));
+    } catch (fsErr) {
+      console.warn('Firestore delete commission notice:', fsErr);
+    }
+
+    await recalculateResellerEarningsFromCommissions(target.resellerId, remaining);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aurabio_commissions_updated'));
+      window.dispatchEvent(new CustomEvent('aurabio_resellers_updated'));
+    }
+
+    return true;
+  } catch (err) {
+    console.error('adminDeleteCommissionRecord error:', err);
+    return false;
+  }
+}
+
+/**
+ * Admin: Manually issue a %40 (or custom) dealer commission entry
+ */
+export async function adminCreateManualCommission(params: {
+  resellerId: string;
+  buyerName: string;
+  packageName: string;
+  amount: number;
+  commissionRate?: number;
+  status?: 'pending' | 'approved' | 'paid';
+  notes?: string;
+}): Promise<CommissionTransaction | null> {
+  try {
+    const sponsor = await getResellerById(params.resellerId);
+    if (!sponsor) return null;
+
+    const rate =
+      params.commissionRate !== undefined && params.commissionRate >= 0
+        ? params.commissionRate
+        : DEALER_REFERRAL_COMMISSION_RATE;
+    const cleanAmount = Math.max(0, Math.round((Number(params.amount) || 0) * 100) / 100);
+    const commissionAmount = Math.round(((cleanAmount * rate) / 100) * 100) / 100;
+    const orderId = `MAN-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+    const transactionId = `COMM-${orderId}`;
+    const nowIso = new Date().toISOString();
+    const status = params.status || 'approved';
+
+    const tx: CommissionTransaction = {
+      transactionId,
+      resellerId: sponsor.uid,
+      sponsorUid: sponsor.uid,
+      resellerName: sponsor.resellerName || sponsor.fullName || 'Yetkili Bayi',
+      referralCode: sponsor.referralCode || '',
+      userId: 'YÖNETİCİ-MANUEL',
+      buyerName: params.buyerName || 'Eklenen Bayi',
+      orderId,
+      packageName: params.packageName || 'Manuel Bayi Ekleme Primi',
+      amount: cleanAmount,
+      commissionRate: rate,
+      rate,
+      commissionAmount,
+      commissionType: 'manual_adjustment',
+      status,
+      createdAt: nowIso,
+      ...(status === 'paid' ? { paidAt: nowIso } : {}),
+      notes: params.notes || `Yönetici tarafından tanımlanan %${rate} bayi komisyonu`,
+    };
+
+    const all = await getAllCommissionsAdmin();
+    const updatedList = [tx, ...all];
+    saveLocalCommissions(updatedList);
+
+    try {
+      await setDoc(doc(db, 'commissions', transactionId), tx);
+    } catch (fsErr) {
+      console.warn('Firestore manual commission notice:', fsErr);
+    }
+
+    await recalculateResellerEarningsFromCommissions(sponsor.uid, updatedList);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aurabio_commissions_updated'));
+      window.dispatchEvent(new CustomEvent('aurabio_resellers_updated'));
+    }
+
+    return tx;
+  } catch (err) {
+    console.error('adminCreateManualCommission error:', err);
+    return null;
   }
 }
 

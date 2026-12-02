@@ -61,11 +61,11 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/95 backdrop-blur-xl animate-fade-in overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-slate-900 border border-emerald-500/50 rounded-3xl p-4 sm:p-7 shadow-2xl shadow-emerald-950/80 space-y-5 max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/95 backdrop-blur-xl animate-fade-in overflow-y-auto overflow-x-hidden">
+      <div className="relative w-full max-w-4xl bg-slate-900 border border-emerald-500/50 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-2xl shadow-emerald-950/80 space-y-4 sm:space-y-5 max-h-[92dvh] flex flex-col overflow-hidden">
         
         {/* Top Header Bar */}
-        <div className="flex items-center justify-between gap-3 shrink-0 pb-3 border-b border-slate-800">
+        <div className="flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0 pb-3 border-b border-slate-800">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500/20 via-teal-500/20 to-amber-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0 shadow-lg">
               <Sparkles className="w-6 h-6 text-emerald-400" />
@@ -100,37 +100,29 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
         <div className="flex-1 overflow-y-auto pr-1 space-y-5 text-xs sm:text-sm">
           
           {/* Key Metrics / Highlights Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 text-center space-y-1">
-              <div className="text-[10px] text-slate-400 uppercase font-bold">Toplam Fiyat</div>
+              <div className="text-[10px] text-slate-400 uppercase font-bold">Paket Satış Tutarı</div>
               <div className="text-base sm:text-xl font-black text-amber-300 font-mono">
-                {pkg.priceText}
+                {pkg.priceText || `$${pkg.price.toLocaleString('tr-TR')}`}
               </div>
-              <div className="text-[9px] text-slate-500">KDV Dahil</div>
+              <div className="text-[9px] text-slate-500">USD ($) • KDV Dahil</div>
             </div>
 
             <div className="p-3 rounded-2xl bg-slate-950/80 border border-emerald-500/30 text-center space-y-1">
-              <div className="text-[10px] text-emerald-400 uppercase font-bold">Seans Havuzu</div>
+              <div className="text-[10px] text-emerald-400 uppercase font-bold">Seans Kredisi</div>
               <div className="text-base sm:text-xl font-black text-emerald-300 font-mono">
-                {pkg.scanCredits} Seans
+                {pkg.scanCredits.toLocaleString('tr-TR')} Seans
               </div>
               <div className="text-[9px] text-emerald-400/80">Süresiz Kullanım</div>
             </div>
 
             <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 text-center space-y-1">
-              <div className="text-[10px] text-slate-400 uppercase font-bold">Seans Maliyeti</div>
-              <div className="text-base sm:text-xl font-black text-teal-300 font-mono">
-                {pkg.unitCostText || `${Math.round(pkg.price / (pkg.scanCredits || 1))} $ / Seans`}
+              <div className="text-[10px] text-slate-400 uppercase font-bold">Birim Seans</div>
+              <div className="text-base sm:text-lg font-black text-teal-300 font-mono">
+                {pkg.unitCostText || `${(pkg.price / (pkg.scanCredits || 1)).toFixed(2).replace('.', ',')} $ / Seans`}
               </div>
-              <div className="text-[9px] text-slate-500">Toptan Birim Fiyat</div>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 text-center space-y-1">
-              <div className="text-[10px] text-slate-400 uppercase font-bold">Lisans Geçerliliği</div>
-              <div className="text-xs sm:text-sm font-extrabold text-slate-200 mt-1">
-                Ömür Boyu Kredi
-              </div>
-              <div className="text-[9px] text-slate-500">Krediler Asla Yanmaz</div>
+              <div className="text-[9px] text-slate-500">Sabit Birim Fiyat</div>
             </div>
           </div>
 
@@ -217,18 +209,18 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
 
         {/* Modal Footer with Selection Button */}
         <div className="pt-3 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
             <div className="text-xs text-slate-400">
               Seçilen: <strong className="text-slate-100">{pkg.name}</strong>
             </div>
             <span className="font-mono font-bold text-amber-300 text-sm">{pkg.priceText}</span>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={onClose}
-              className="w-1/2 sm:w-auto px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-colors cursor-pointer"
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-colors cursor-pointer"
             >
               Kapat
             </button>
@@ -240,10 +232,10 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
                   onSelectPackage(pkg);
                   onClose();
                 }}
-                className="w-1/2 sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-950/60 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-950/60 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 text-center"
               >
                 <span>{buttonLabel}</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             )}
           </div>

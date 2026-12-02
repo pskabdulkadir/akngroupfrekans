@@ -320,7 +320,7 @@ export const AncientHealingMatrix: React.FC<AncientHealingMatrixProps> = ({
         {/* 6 Schools Buttons */}
         {HEALING_CATEGORIES.map((cat) => {
           const isCatSelected = selectedCategory === cat.id;
-          const count = ALL_HEALING_ITEMS[cat.id]?.length || cat.totalCount;
+          const count = ALL_HEALING_ITEMS[cat.id as HealingCategoryKey]?.length || cat.totalCount;
 
           return (
             <button

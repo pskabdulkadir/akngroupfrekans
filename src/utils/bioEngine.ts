@@ -1,4 +1,4 @@
-import { ScanResult, AuraColorDistribution, LetaifEnergy, ChakraEnergy, AuraLayer, TargetClassification, EmotionalStateData } from '../types';
+import { ScanResult, AuraColorDistribution, LetaifEnergy, ChakraEnergy, AuraLayer, TargetClassification, EmotionalStateData, ParanormalAnalysisData, LoadedFrequencyDetail } from '../types';
 import { ESMA_LIST } from '../data/esmaData';
 import { AYET_LIST } from '../data/ayetData';
 import { EASTERN_MANTRAS, MYTHOLOGICAL_ELEMENTS } from '../data/easternData';
@@ -37,6 +37,8 @@ export interface DetectionStatus {
   dominantAuraName: string;
   secondaryAuraHex: string;
   auraFrequencyHz: number;
+  paranormalDetectedPercent?: number;
+  entityDetectedPercent?: number;
 }
 
 export type TargetMode = 'auto' | 'human' | 'plant' | 'crystal' | 'water' | 'device' | 'metal' | 'book' | 'object';
@@ -364,6 +366,13 @@ export function analyzeVideoFrame(
     ? 'İnsan biyo-alanı tespit edildi. 15 sn biyo-rezonans taraması başlatılabilir.'
     : 'Kamera kadrajında insan tespit edilemedi. Sadece insan biyo-alanı taranabilir.';
 
+  const paranormalDetectedPercent = isHuman
+    ? Math.min(72, Math.max(12, Math.round(18 + (100 - quantumCoherence) * 0.85 + (isLowLight ? 14 : 0))))
+    : 0;
+  const entityDetectedPercent = isHuman
+    ? Math.min(64, Math.max(8, Math.round(paranormalDetectedPercent * 0.78)))
+    : 0;
+
   return {
     isTargetDetected: isHuman,
     isHumanDetected: isHuman,
@@ -390,7 +399,9 @@ export function analyzeVideoFrame(
     dominantAuraHex,
     dominantAuraName,
     secondaryAuraHex,
-    auraFrequencyHz
+    auraFrequencyHz,
+    paranormalDetectedPercent,
+    entityDetectedPercent
   };
 }
 
@@ -1138,6 +1149,45 @@ export function generateDeepBioScan(
     recommendedAttitude
   };
 
+  // 12. Paranormal Energy & Entity Detection (Normal Pre-Scan vs Cleansed Post-Scan)
+  const preParanormalRisk = Math.min(
+    84,
+    Math.max(16, Math.round(stressLevel * 0.75 + (1 - contrastFactor) * 28 + Math.max(0, redBlueDiff) * 35))
+  );
+  const preEntityEnergy = Math.min(
+    76,
+    Math.max(12, Math.round(preParanormalRisk * 0.78 + (100 - tranquilityLevel) * 0.15))
+  );
+  const preStarLevel = Math.min(74, Math.max(32, Math.round(bioEnergyLevel * 0.68 + tranquilityLevel * 0.12)));
+
+  const paranormalAnalysis: ParanormalAnalysisData = isPostTreatment
+    ? {
+        paranormalRiskPercent: 0,
+        entityEnergyPercent: 0,
+        auraIntegrityPercent: 100,
+        starElevationPercent: Math.min(99, Math.max(96, 94 + Math.round(vitalityLevel * 0.05))),
+        statusLabel: 'Paranormal Enerji / Varlık Tespiti: %0',
+        cleansingApplied: true,
+        cleansingMessages: [
+          'Paranormal enerjiler temizliği yapılmıştır',
+          'Yıldız yükseltilmiştir',
+          'Varlık enerjisi temizlenmiştir',
+          'Paranormal Enerji / Varlık Tespiti: %0',
+        ],
+        summary:
+          'Frekans yüklemesi ile paranormal enerjiler temizliği yapılmıştır, yıldız yükseltilmiştir ve varlık enerjisi tamamen temizlenmiştir. Paranormal enerji ve varlık tespiti %0 olarak ölçülmüştür.',
+      }
+    : {
+        paranormalRiskPercent: preParanormalRisk,
+        entityEnergyPercent: preEntityEnergy,
+        auraIntegrityPercent: Math.max(35, Math.min(82, 100 - Math.round(preParanormalRisk * 0.55))),
+        starElevationPercent: preStarLevel,
+        statusLabel: `Paranormal Enerji Tespiti: %${preParanormalRisk} • Varlık Enerjisi: %${preEntityEnergy}`,
+        cleansingApplied: false,
+        cleansingMessages: [],
+        summary: `Canlı biyo-optik taramada %${preParanormalRisk} oranında paranormal enerji paraziti ve %${preEntityEnergy} varlık enerjisi yoğunluğu tespit edildi. Tam arınma ve yıldız yükseltme için frekans yüklemesi önerilir.`,
+      };
+
   // Return complete authentic live scan result
   return {
     id: `SCAN-${Date.now()}-${Math.floor(Math.random() * 8999 + 1000)}`,
@@ -1163,6 +1213,7 @@ export function generateDeepBioScan(
     photonEmissionRate: Math.round(800 + vitalityLevel * 12),
     kirlianCoronaDensity: Math.min(99, Math.round(50 + vitalityLevel * 0.48)),
     emotionalState,
+    paranormalAnalysis,
     recommendedEsmas: recommendedEsmaIds,
     recommendedAyets: recommendedAyetIds,
     recommendedMantras: recommendedMantraIds,
@@ -1174,14 +1225,37 @@ export function generateDeepBioScan(
 
 /**
  * Generates an accurate Post-Scan comparison result based on the completed frequency treatment
- * Accurately transforms the Aura distribution, Dominant Aura Color, Chakras, Letaif, and Psychological states
+ * Accurately transforms the Aura distribution, Dominant Aura Color, Chakras, Letaif, Paranormal Cleansing (0%), and Psychological states
  */
 export function generatePostScanComparisonResult(
   preScan: ScanResult,
-  treatment?: { name?: string; frequencyHz?: number; type?: string } | null
+  treatment?: {
+    name?: string;
+    frequencyHz?: number;
+    type?: string;
+    benefits?: string;
+    description?: string;
+    loadedFrequencies?: LoadedFrequencyDetail[];
+  } | null
 ): ScanResult {
   const safeTreatmentName = treatment?.name || '528 Hz Hücresel Şifa Rezonansı';
   const safeFreq = treatment?.frequencyHz || 528;
+  const loadedFrequencies: LoadedFrequencyDetail[] =
+    treatment?.loadedFrequencies && treatment.loadedFrequencies.length > 0
+      ? treatment.loadedFrequencies
+      : [
+          {
+            name: safeTreatmentName,
+            frequencyHz: safeFreq,
+            type: treatment?.type || 'frequency',
+            category: 'Biyo-Rezonans Frekansı',
+            detailedBenefits:
+              treatment?.benefits ||
+              treatment?.description ||
+              `${safeFreq} Hz harmonik titreşimi hücresel dengeyi, kalp koheransını ve aurik kalkan bütünlüğünü destekler; negatif parazit yüklerini arındırır.`,
+            description: treatment?.description,
+          },
+        ];
 
   const boost = 22;
   const newBioEnergy = Math.min(99, Math.max(90, preScan.bioEnergyLevel + boost));
@@ -1322,6 +1396,26 @@ export function generatePostScanComparisonResult(
     ? preScan.frequencyHz 
     : Math.max(preScan.frequencyHz, safeFreq);
 
+  const preParanormalRisk = preScan.paranormalAnalysis?.paranormalRiskPercent ?? Math.min(82, Math.max(18, Math.round((preScan.emotionalState?.stressLevel || 45) * 0.8)));
+  const preEntityEnergy = preScan.paranormalAnalysis?.entityEnergyPercent ?? Math.min(75, Math.max(14, Math.round(preParanormalRisk * 0.8)));
+  const preStarLevel = preScan.paranormalAnalysis?.starElevationPercent ?? Math.min(72, Math.max(35, Math.round(preScan.bioEnergyLevel * 0.7)));
+
+  const postParanormalAnalysis: ParanormalAnalysisData = {
+    paranormalRiskPercent: 0,
+    entityEnergyPercent: 0,
+    auraIntegrityPercent: 100,
+    starElevationPercent: Math.min(99, Math.max(96, 95 + Math.round(newVitality * 0.04))),
+    statusLabel: 'Paranormal Enerji / Varlık Tespiti: %0',
+    cleansingApplied: true,
+    cleansingMessages: [
+      'Paranormal enerjiler temizliği yapılmıştır',
+      'Yıldız yükseltilmiştir',
+      'Varlık enerjisi temizlenmiştir',
+      'Paranormal Enerji / Varlık Tespiti: %0',
+    ],
+    summary: `${safeTreatmentName} yüklemesi sonrasında paranormal enerjiler temizliği yapılmıştır, yıldız yükseltilmiştir ve varlık enerjisi tamamen temizlenmiştir. Paranormal enerji ve varlık tespiti %0 olarak doğrulanmıştır.`,
+  };
+
   return {
     ...preScan,
     id: `POST-SCAN-${Date.now()}`,
@@ -1334,11 +1428,22 @@ export function generatePostScanComparisonResult(
     auraDistribution: mergedList,
     isAfterTreatment: true,
     treatmentName: safeTreatmentName,
+    loadedFrequencies,
+    paranormalAnalysis: postParanormalAnalysis,
+    preScanSnapshot: {
+      bioEnergyLevel: preScan.bioEnergyLevel,
+      frequencyHz: preScan.frequencyHz,
+      paranormalRiskPercent: preParanormalRisk,
+      entityEnergyPercent: preEntityEnergy,
+      starElevationPercent: preStarLevel,
+    },
     auraLayers: newLayers,
     chakraLevels: newChakras,
     letaifLevels: newLetaifs,
     pranaFlowRate: Math.min(99, preScan.pranaFlowRate + 24),
     kundaliniResonance: Math.min(98, preScan.kundaliniResonance + 22),
+    coherenceScore: Math.min(99, Math.max(92, (preScan.coherenceScore || 60) + 26)),
+    stressIndex: newStress,
     emotionalState: {
       ...preScan.emotionalState,
       stressLevel: newStress,
@@ -1349,7 +1454,7 @@ export function generatePostScanComparisonResult(
       positivityRatio: Math.min(99, 96),
       primary: 'İnşirah & Sekinet Nuru',
       secondary: 'Kozmik Uyum & Şifa Frekansı',
-      description: `${safeTreatmentName} (${safeFreq} Hz) frekans yüklemesi başarıyla tamamlandı. Hücresel rezonans ve aura kalkanı %${newBioEnergy} düzeyine yükseltildi.`,
+      description: `${safeTreatmentName} (${safeFreq} Hz) frekans yüklemesi başarıyla tamamlandı. Hücresel rezonans ve aura kalkanı %${newBioEnergy} düzeyine yükseltildi. Paranormal enerjiler temizliği yapılmıştır, yıldız yükseltilmiştir, varlık enerjisi temizlenmiştir (%0).`,
       recommendedAttitude: 'Yüksek rezonansı korumak için tefekkür ve zikir halinde kalınız.'
     }
   };

@@ -22,7 +22,7 @@ import { EASTERN_MANTRAS, MYTHOLOGICAL_ELEMENTS } from '../data/easternData';
 import { PageNavBar } from './PageNavBar';
 import { BioAura3DSimulator } from './BioAura3DSimulator';
 import { ScanResult } from '../types';
-import { getLastPreScan } from '../utils/navigationState';
+import { getLastPreScan } from '../utils/storage';
 
 interface GuideViewProps {
   onGoBack?: () => void;
