@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// TASLAK: firebase.json yalnızca firestore.rules dosyasını yayınlar; bu dosya deploy edilmez.
+// Yönetici yazma kuralı (system_settings/maintenance) gerçek Firebase Auth oturumu gerektirir.
+// Uygulama bugün hiçbir kullanıcı için Auth oturumu açmadığından, bu taslak yayına alınmadan önce
+// yönetici girişinin signInWithEmailAndPassword ile gerçekleştirilmesi zorunludur.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.uid == '7PdsazilJVWkns7Bx9OU6kv71ae2' ||
+        request.auth.uid == 'YiHbrF9Sx1eeeS9Gd86uqo9XTN42' ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    // Bakım kilidi: okuma herkese açık, yazma yalnızca yönetici Auth oturumuyla.
+    match /system_settings/maintenance {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Aşağıdaki koleksiyonlar mevcut davranışı korumak için açık bırakıldı.
+    // Auth geçişi tamamlandıktan sonra her biri kullanıcı/bayi/yönetici bazında daraltılacak.
+    match /users/{uid} {
+      allow read, write: if true;
+      match /{subcollection}/{docId} {
+        allow read, write: if true;
+      }
+    }
+
+    match /resellers/{id} { allow read, write: if true; }
+    match /orders/{id} { allow read, write: if true; }
+    match /dealer_package_orders/{id} { allow read, write: if true; }
+    match /commissions/{id} { allow read, write: if true; }
+    match /credit_logs/{id} { allow read, write: if true; }
+    match /aura_journals/{id} { allow read, write: if true; }
+    match /scan_records/{id} { allow read, write: if true; }
+    match /digital_invoices/{id} { allow read, write: if true; }
+    match /device_sessions/{id} { allow read, write: if true; }
+    match /session_logs/{id} { allow read, write: if true; }
+    match /system_config/{id} { allow read, write: if true; }
+    match /campaigns_news/{id} { allow read, write: if true; }
+    match /groupAuraRooms/{id} { allow read, write: if true; }
+  }
+}

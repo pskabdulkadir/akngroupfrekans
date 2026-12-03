@@ -1,0 +1,12 @@
+export const DEFAULT_DEALER_PACKAGES: DealerPackage[] = DEFAULT_MEMBERSHIP_PACKAGES.map(p => ({
+  id: p.id,
+  name: p.name,
+  scanCredits: p.scanCredits,
+  price: p.price,
+  priceText: p.priceText,
+  badge: p.badge ?? '',
+  popular: p.popular,
+  targetAudience: p.targetAudience ?? '',
+  unitCostText: p.unitCostText ?? '',
+  features: p.features
+}));
