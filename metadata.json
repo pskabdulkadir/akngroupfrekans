@@ -1,0 +1,9 @@
+{
+  "name": "AKN Global Group — akngroupfrekans",
+  "description": "AKN Global Group akngroupfrekans Platformu: Bio-Rezonans, Çakra & Letaif Analizi, Ses Motoru ve bütünsel frekans analiz yazılımı.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
